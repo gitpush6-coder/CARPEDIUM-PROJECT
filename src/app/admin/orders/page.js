@@ -12,14 +12,18 @@ import {
   serverTimestamp,
   updateDoc,
 } from "firebase/firestore";
-import {
-  HiOutlineClipboardDocumentList,
-  HiOutlineMagnifyingGlass,
-  HiOutlinePlus,
-  HiOutlineTrash,
-  HiOutlineXMark,
-} from "react-icons/hi2";
+import { HiOutlineClipboardDocumentList, HiOutlinePlus, HiOutlineTrash } from "react-icons/hi2";
 import { db } from "@/lib/firebase";
+import AdminPage from "@/components/admin/common/AdminPage";
+import AdminToolbar from "@/components/admin/common/AdminToolbar";
+import AdminSearch from "@/components/admin/common/AdminSearch";
+import AdminFilter from "@/components/admin/common/AdminFilter";
+import AdminTable from "@/components/admin/common/AdminTable";
+import AdminModal from "@/components/admin/common/AdminModal";
+import EmptyState from "@/components/admin/common/EmptyState";
+import LoadingState from "@/components/admin/common/LoadingState";
+import AdminBreadcrumb from "@/components/admin/common/AdminBreadcrumb";
+import DeleteDialog from "@/components/admin/common/DeleteDialog";
 
 const statuses = ["All", "Confirmed", "Packed", "Shipped", "Delivered", "Cancelled"];
 
@@ -58,6 +62,10 @@ export default function OrdersPage() {
   const [showModal, setShowModal] = useState(false);
   const [form, setForm] = useState(emptyOrder);
   const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [pendingDeleteId, setPendingDeleteId] = useState(null);
 
   useEffect(() => {
     const ordersQuery = query(collection(db, "orders"), orderBy("createdAt", "desc"));
@@ -65,8 +73,14 @@ export default function OrdersPage() {
       ordersQuery,
       (snapshot) => {
         setOrders(snapshot.docs.map((orderDoc) => ({ id: orderDoc.id, ...orderDoc.data() })));
+        setError("");
+        setLoading(false);
       },
-      (error) => console.error("Unable to load orders:", error)
+      (error) => {
+        console.error("Unable to load orders:", error);
+        setError("Unable to load orders. Please refresh the page.");
+        setLoading(false);
+      }
     );
 
     return unsubscribe;
@@ -76,13 +90,7 @@ export default function OrdersPage() {
     const term = searchTerm.trim().toLowerCase();
     return orders.filter((order) => {
       const matchesStatus = activeStatus === "All" || order.status === activeStatus;
-      const text = [
-        order.orderCode,
-        order.customerName,
-        order.customerEmail,
-        order.customerPhone,
-        order.productName,
-      ]
+      const text = [order.orderCode, order.customerName, order.customerEmail, order.customerPhone, order.productName]
         .filter(Boolean)
         .join(" ")
         .toLowerCase();
@@ -129,163 +137,143 @@ export default function OrdersPage() {
     });
   };
 
-  const removeOrder = async (orderId) => {
-    if (!window.confirm("Delete this order?")) return;
-    await deleteDoc(doc(db, "orders", orderId));
+  const requestDeleteOrder = (orderId) => {
+    setPendingDeleteId(orderId);
+    setDeleteDialogOpen(true);
+  };
+
+  const confirmDeleteOrder = async () => {
+    if (!pendingDeleteId) return;
+
+    try {
+      await deleteDoc(doc(db, "orders", pendingDeleteId));
+    } catch (error) {
+      console.error("Unable to delete order:", error);
+      setError("Unable to delete the selected order.");
+    } finally {
+      setPendingDeleteId(null);
+      setDeleteDialogOpen(false);
+    }
   };
 
   return (
-    <main style={{ minHeight: "100vh", padding: "32px", background: "#ffffff", color: "#111111", fontFamily: "Times New Roman, serif" }}>
-      <div style={{ marginBottom: "24px" }}>
-        <h1
-          style={{
-            fontSize: "32px",
-            fontWeight: 600,
-            letterSpacing: "-1px",
-            margin: "0 0 8px 0",
-            lineHeight: "1.2",
-            color: "#000000",
-            fontFamily: "Times New Roman, serif",
-          }}
+    <AdminPage
+      title="Orders"
+      description="View, search, create and update customer orders."
+      bodyStyle={{ background: "#ffffff", border: "1px solid #000000", borderRadius: "16px", padding: "24px", marginTop: "32px" }}
+      actions={<AdminBreadcrumb items={[{ label: "Admin", href: "/admin/dashboard" }, { label: "Orders" }]} />}
+    >
+      <AdminToolbar style={{ gap: "16px", justifyContent: "space-between", marginTop: "8px" }}>
+        <AdminSearch
+          value={searchTerm}
+          onChange={(event) => setSearchTerm(event.target.value)}
+          placeholder="Search by order code, customer, product..."
+          containerStyle={{ flex: 1, minWidth: "260px" }}
+          inputStyle={{ ...inputStyle, paddingLeft: "42px" }}
+        />
+        <button
+          type="button"
+          onClick={() => setShowModal(true)}
+          style={{ height: "42px", padding: "0 18px", border: "1px solid #111111", borderRadius: "10px", background: "#111111", color: "#ffffff", display: "inline-flex", alignItems: "center", gap: "8px" }}
         >
-          Orders
-        </h1>
-        <p
-          style={{
-            color: "#9ca3af",
-            fontSize: "16px",
-            margin: "0",
-            fontWeight: 400,
-            lineHeight: "1.5",
-          }}
-        >
-          View, search, create and update customer orders.
-        </p>
-      </div>
+          <HiOutlinePlus size={18} />
+          Add Order
+        </button>
+      </AdminToolbar>
 
-      <section style={{ border: "1px solid #000000", borderRadius: "16px", padding: "24px" }}>
-        <div style={{ display: "flex", gap: "16px", flexWrap: "wrap", justifyContent: "space-between" }}>
-          <div style={{ position: "relative", flex: 1, minWidth: "260px" }}>
-            <HiOutlineMagnifyingGlass size={18} style={{ position: "absolute", left: "14px", top: "14px" }} />
-            <input
-              type="search"
-              value={searchTerm}
-              onChange={(event) => setSearchTerm(event.target.value)}
-              placeholder="Search by order code, customer, product..."
-              style={{ ...inputStyle, paddingLeft: "42px" }}
-            />
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowModal(true)}
-            style={{ height: "42px", padding: "0 18px", border: "1px solid #111111", borderRadius: "10px", background: "#111111", color: "#ffffff", display: "inline-flex", alignItems: "center", gap: "8px" }}
-          >
-            <HiOutlinePlus size={18} />
-            Add Order
-          </button>
-        </div>
+      <AdminFilter options={statuses} value={activeStatus} onChange={setActiveStatus} style={{ marginTop: "22px" }} />
 
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", marginTop: "22px" }}>
-          {statuses.map((status) => (
-            <button
-              key={status}
-              type="button"
-              onClick={() => setActiveStatus(status)}
-              style={{ borderRadius: "999px", border: "1px solid #111111", padding: "8px 14px", background: activeStatus === status ? "#111111" : "#ffffff", color: activeStatus === status ? "#ffffff" : "#111111" }}
-            >
-              {status}
-            </button>
-          ))}
-        </div>
-
-        {visibleOrders.length === 0 ? (
-          <div style={{ minHeight: "260px", display: "grid", placeItems: "center", textAlign: "center", color: "#666666" }}>
-            <div>
-              <HiOutlineClipboardDocumentList size={48} />
-              <h2 style={{ color: "#111111", marginBottom: "6px" }}>No orders found</h2>
-              <p>Orders created by checkout or admin will appear here.</p>
-            </div>
-          </div>
-        ) : (
-          <div style={{ overflowX: "auto", marginTop: "24px", border: "1px solid #dddddd", borderRadius: "12px" }}>
-            <table style={{ width: "100%", minWidth: "980px", borderCollapse: "collapse" }}>
-              <thead style={{ background: "#f5f5f5" }}>
-                <tr>
-                  {["Order", "Customer", "Product", "Amount", "Status", "Actions"].map((heading) => (
-                    <th key={heading} style={{ padding: "14px", textAlign: "left" }}>{heading}</th>
+      {loading ? (
+        <LoadingState message="Loading orders..." />
+      ) : error ? (
+        <EmptyState title="Unable to load orders" description={error} icon={HiOutlineClipboardDocumentList} />
+      ) : visibleOrders.length === 0 ? (
+        <EmptyState title="No orders found" description="Orders created by checkout or admin will appear here." icon={HiOutlineClipboardDocumentList} />
+      ) : (
+        <AdminTable headers={["Order", "Customer", "Product", "Amount", "Status", "Actions"]}>
+          {visibleOrders.map((order) => (
+            <tr key={order.id} style={{ borderTop: "1px solid #eeeeee" }}>
+              <td style={{ padding: "14px", fontWeight: 700 }}>{order.orderCode || order.id}</td>
+              <td style={{ padding: "14px" }}>
+                <div>{order.customerName || "Customer"}</div>
+                <small>{order.customerEmail || order.customerPhone}</small>
+              </td>
+              <td style={{ padding: "14px" }}>{order.productName || `${order.items?.length || 0} item(s)`}</td>
+              <td style={{ padding: "14px", fontWeight: 700 }}>{money(order.total ?? order.amount)}</td>
+              <td style={{ padding: "14px" }}>
+                <select value={order.status || "Confirmed"} onChange={(event) => updateStatus(order.id, event.target.value)} style={inputStyle}>
+                  {statuses.filter((status) => status !== "All").map((status) => (
+                    <option key={status}>{status}</option>
                   ))}
-                </tr>
-              </thead>
-              <tbody>
-                {visibleOrders.map((order) => (
-                  <tr key={order.id} style={{ borderTop: "1px solid #eeeeee" }}>
-                    <td style={{ padding: "14px", fontWeight: 700 }}>{order.orderCode || order.id}</td>
-                    <td style={{ padding: "14px" }}>
-                      <div>{order.customerName || "Customer"}</div>
-                      <small>{order.customerEmail || order.customerPhone}</small>
-                    </td>
-                    <td style={{ padding: "14px" }}>{order.productName || `${order.items?.length || 0} item(s)`}</td>
-                    <td style={{ padding: "14px", fontWeight: 700 }}>{money(order.total ?? order.amount)}</td>
-                    <td style={{ padding: "14px" }}>
-                      <select value={order.status || "Confirmed"} onChange={(event) => updateStatus(order.id, event.target.value)} style={inputStyle}>
-                        {statuses.filter((status) => status !== "All").map((status) => (
-                          <option key={status}>{status}</option>
-                        ))}
-                      </select>
-                    </td>
-                    <td style={{ padding: "14px" }}>
-                      <button type="button" onClick={() => removeOrder(order.id)} style={{ border: "none", background: "transparent", color: "#b91c1c" }} aria-label="Delete order">
-                        <HiOutlineTrash size={20} />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                </select>
+              </td>
+              <td style={{ padding: "14px" }}>
+                <button type="button" onClick={() => requestDeleteOrder(order.id)} style={{ border: "none", background: "transparent", color: "#b91c1c" }} aria-label="Delete order">
+                  <HiOutlineTrash size={20} />
+                </button>
+              </td>
+            </tr>
+          ))}
+        </AdminTable>
+      )}
+
+      <AdminModal
+        isOpen={showModal}
+        title="Create order"
+        onClose={() => setShowModal(false)}
+        bodyStyle={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "16px" }}
+        footer={(
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px" }}>
+            <button type="button" onClick={() => setShowModal(false)} style={{ height: "40px", padding: "0 18px", border: "1px solid #111111", background: "#ffffff" }}>
+              Cancel
+            </button>
+            <button type="submit" form="order-form" disabled={saving} style={{ height: "40px", padding: "0 18px", border: "none", background: "#111111", color: "#ffffff" }}>
+              {saving ? "Saving..." : "Create order"}
+            </button>
           </div>
         )}
-      </section>
+      >
+        <form id="order-form" onSubmit={handleSubmit}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "16px" }}>
+            {[
+              ["orderCode", "Order code"],
+              ["customerName", "Customer name"],
+              ["customerEmail", "Customer email"],
+              ["customerPhone", "Customer phone"],
+              ["productName", "Product"],
+              ["quantity", "Quantity"],
+              ["amount", "Amount"],
+            ].map(([name, label]) => (
+              <label key={name} style={{ display: "grid", gap: "8px" }}>
+                <span>{label}</span>
+                <input value={form[name]} onChange={(event) => setForm((prev) => ({ ...prev, [name]: event.target.value }))} style={inputStyle} required={name !== "orderCode"} />
+              </label>
+            ))}
+            <label style={{ display: "grid", gap: "8px" }}>
+              <span>Status</span>
+              <select value={form.status} onChange={(event) => setForm((prev) => ({ ...prev, status: event.target.value }))} style={inputStyle}>
+                {statuses.filter((status) => status !== "All").map((status) => <option key={status}>{status}</option>)}
+              </select>
+            </label>
+            <label style={{ display: "grid", gap: "8px", gridColumn: "1 / -1" }}>
+              <span>Delivery address</span>
+              <textarea value={form.address} onChange={(event) => setForm((prev) => ({ ...prev, address: event.target.value }))} rows={4} style={{ ...inputStyle, height: "auto", padding: "12px" }} required />
+            </label>
+          </div>
+        </form>
+      </AdminModal>
 
-      {showModal && (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.35)", display: "grid", placeItems: "center", zIndex: 1000, padding: "20px" }}>
-          <form onSubmit={handleSubmit} style={{ width: "min(780px, 100%)", maxHeight: "92vh", overflowY: "auto", background: "#ffffff", borderRadius: "16px", border: "1px solid #111111" }}>
-            <div style={{ padding: "18px 22px", borderBottom: "1px solid #dddddd", display: "flex", justifyContent: "space-between" }}>
-              <h2 style={{ margin: 0 }}>Create order</h2>
-              <button type="button" onClick={() => setShowModal(false)} style={{ border: "none", background: "transparent" }}><HiOutlineXMark size={22} /></button>
-            </div>
-            <div style={{ padding: "22px", display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "16px" }}>
-              {[
-                ["orderCode", "Order code"],
-                ["customerName", "Customer name"],
-                ["customerEmail", "Customer email"],
-                ["customerPhone", "Customer phone"],
-                ["productName", "Product"],
-                ["quantity", "Quantity"],
-                ["amount", "Amount"],
-              ].map(([name, label]) => (
-                <label key={name} style={{ display: "grid", gap: "8px" }}>
-                  <span>{label}</span>
-                  <input value={form[name]} onChange={(event) => setForm((prev) => ({ ...prev, [name]: event.target.value }))} style={inputStyle} required={name !== "orderCode"} />
-                </label>
-              ))}
-              <label style={{ display: "grid", gap: "8px" }}>
-                <span>Status</span>
-                <select value={form.status} onChange={(event) => setForm((prev) => ({ ...prev, status: event.target.value }))} style={inputStyle}>
-                  {statuses.filter((status) => status !== "All").map((status) => <option key={status}>{status}</option>)}
-                </select>
-              </label>
-              <label style={{ display: "grid", gap: "8px", gridColumn: "1 / -1" }}>
-                <span>Delivery address</span>
-                <textarea value={form.address} onChange={(event) => setForm((prev) => ({ ...prev, address: event.target.value }))} rows={4} style={{ ...inputStyle, height: "auto", padding: "12px" }} required />
-              </label>
-            </div>
-            <div style={{ padding: "18px 22px", borderTop: "1px solid #dddddd", display: "flex", justifyContent: "flex-end", gap: "12px" }}>
-              <button type="button" onClick={() => setShowModal(false)} style={{ height: "40px", padding: "0 18px", border: "1px solid #111111", background: "#ffffff" }}>Cancel</button>
-              <button type="submit" disabled={saving} style={{ height: "40px", padding: "0 18px", border: "none", background: "#111111", color: "#ffffff" }}>{saving ? "Saving..." : "Create order"}</button>
-            </div>
-          </form>
-        </div>
-      )}
-    </main>
+      <DeleteDialog
+        isOpen={deleteDialogOpen}
+        title="Delete order"
+        message="This action will remove the selected order from the admin list."
+        confirmLabel="Delete"
+        onConfirm={confirmDeleteOrder}
+        onCancel={() => {
+          setDeleteDialogOpen(false);
+          setPendingDeleteId(null);
+        }}
+      />
+    </AdminPage>
   );
 }

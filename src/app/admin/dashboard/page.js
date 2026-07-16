@@ -14,6 +14,8 @@ import {
   HiOutlineUsers,
 } from "react-icons/hi2";
 import { db } from "@/lib/firebase";
+import AdminPage from "@/components/admin/common/AdminPage";
+import AdminBreadcrumb from "@/components/admin/common/AdminBreadcrumb";
 
 const money = (value) =>
   `Rs. ${Number(value || 0).toLocaleString("en-IN", {
@@ -142,204 +144,185 @@ export default function DashboardPage() {
   }, [orders, products, customers, coupons, banners]);
 
   return (
-    <div
-      style={{
-        minHeight: "100vh",
+    <AdminPage
+      title="Dashboard"
+      description="Live overview - orders, inquiries, messages and uploads update in real time."
+      pageStyle={{
+        minHeight: "auto",
         background: "#ffffff",
         color: "#333333",
         fontFamily: "Times New Roman, serif",
       }}
+      headerStyle={{ marginBottom: "12px" }}
+      contentStyle={{ marginBottom: "16px" }}
+      actions={(
+        <AdminBreadcrumb items={[{ label: "Admin", href: "/admin/dashboard" }, { label: "Dashboard" }]} />
+      )}
     >
-      <div style={{ padding: "32px" }}>
-        <h1
-          style={{
-            fontSize: "32px",
-            fontWeight: 600,
-            letterSpacing: "-1px",
-            margin: "0 0 8px 0",
-            lineHeight: "1.2",
-          }}
-        >
-          Dashboard
-        </h1>
-
-        <p
-          style={{
-            color: "#9ca3af",
-            fontSize: "16px",
-            margin: "0",
-            fontWeight: 400,
-            lineHeight: "1.5",
-          }}
-        >
-          Live overview - orders, inquiries, messages and uploads update in real time.
-        </p>
-
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(4, 1fr)",
-            gap: "24px",
-            marginTop: "32px",
-          }}
-        >
-          {stats.map((item) => {
-            const IconComponent = item.icon;
-            return (
-              <div
-                key={item.title}
-                style={{
-                  background: "#ffffff",
-                  border: "1px solid #7f7f7f",
-                  borderRadius: "16px",
-                  padding: "24px",
-                  minHeight: "140px",
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "flex-start",
-                  transition: "all 0.2s ease",
-                }}
-              >
-                <div>
-                  <p
-                    style={{
-                      fontSize: "12px",
-                      letterSpacing: "1px",
-                      color: "#000000",
-                      fontWeight: 600,
-                      textTransform: "uppercase",
-                      fontFamily: "Times New Roman, serif",
-                    }}
-                  >
-                    {item.title}
-                  </p>
-
-                  <h3
-                    style={{
-                      fontSize: "32px",
-                      fontWeight: 600,
-                      marginTop: "12px",
-                      margin: "12px 0 0 0",
-                      color: "#000000",
-                      fontFamily: "Times New Roman, serif",
-                    }}
-                  >
-                    {item.value}
-                  </h3>
-                </div>
-
-                <div
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(4, 1fr)",
+          gap: "24px",
+          marginTop: "32px",
+        }}
+      >
+        {stats.map((item) => {
+          const IconComponent = item.icon;
+          return (
+            <div
+              key={item.title}
+              style={{
+                background: "#ffffff",
+                border: "1px solid #7f7f7f",
+                borderRadius: "16px",
+                padding: "24px",
+                minHeight: "140px",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "flex-start",
+                transition: "all 0.2s ease",
+              }}
+            >
+              <div>
+                <p
                   style={{
-                    height: "48px",
-                    width: "48px",
-                    borderRadius: "10px",
-                    border: "none",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    backgroundColor: "#000000",
-                    flexShrink: 0,
+                    fontSize: "12px",
+                    letterSpacing: "1px",
+                    color: "#000000",
+                    fontWeight: 600,
+                    textTransform: "uppercase",
+                    fontFamily: "Times New Roman, serif",
                   }}
                 >
-                  <IconComponent size={24} color="#ffffff" />
-                </div>
+                  {item.title}
+                </p>
+
+                <h3
+                  style={{
+                    fontSize: "32px",
+                    fontWeight: 600,
+                    marginTop: "12px",
+                    margin: "12px 0 0 0",
+                    color: "#000000",
+                    fontFamily: "Times New Roman, serif",
+                  }}
+                >
+                  {item.value}
+                </h3>
               </div>
-            );
-          })}
-        </div>
 
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "1fr 1fr",
-            gap: "24px",
-            marginTop: "32px",
-          }}
-        >
-          <DashboardPanel
-            title="Pending orders"
-            icon={HiOutlineClock}
-            href="/admin/orders"
-            emptyIcon={HiOutlineClock}
-            emptyTitle="No pending orders"
-            emptyText="Pending orders placed through checkout appear here for quick processing."
-          >
-            {pendingOrders.map((order) => (
-              <PanelRow
-                key={order.id}
-                title={order.orderCode || order.id}
-                meta={order.customerName || order.customerEmail || "Customer"}
-                value={money(order.total ?? order.amount)}
-              />
-            ))}
-          </DashboardPanel>
-
-          <DashboardPanel
-            title="Recent orders"
-            icon={HiOutlineClipboardDocumentList}
-            href="/admin/orders"
-            emptyIcon={HiOutlineClipboardDocumentList}
-            emptyTitle="No orders yet"
-            emptyText="Orders placed through checkout appear here."
-          >
-            {recentOrders.map((order) => (
-              <PanelRow
-                key={order.id}
-                title={order.orderCode || order.id}
-                meta={order.customerName || order.customerEmail || "Customer"}
-                value={money(order.total ?? order.amount)}
-              />
-            ))}
-          </DashboardPanel>
-        </div>
-
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "1fr 1fr",
-            gap: "24px",
-            marginTop: "24px",
-          }}
-        >
-          <DashboardPanel
-            title="Inventory alerts"
-            icon={HiOutlineExclamationTriangle}
-            href="/admin/inventory"
-            emptyIcon={HiOutlineExclamationTriangle}
-            emptyTitle="No inventory alerts"
-            emptyText="Products with low stock appear here for quick restocking."
-          >
-            {lowStockProducts.map((product) => (
-              <PanelRow
-                key={product.id}
-                title={product.name || product.title || "Untitled product"}
-                meta={product.id}
-                value={`${getStockTotal(product)} left`}
-              />
-            ))}
-          </DashboardPanel>
-
-          <DashboardPanel
-            title="Customers"
-            icon={HiOutlineUsers}
-            href="/admin/customers"
-            emptyIcon={HiOutlineUsers}
-            emptyTitle="No customers yet"
-            emptyText="Customers who create accounts or place orders appear here."
-            taller
-          >
-            {recentCustomers.map((customer) => (
-              <PanelRow
-                key={customer.id}
-                title={`${customer.firstName || ""} ${customer.lastName || ""}`.trim() || customer.email || "Customer"}
-                meta={customer.email || customer.phone || customer.id}
-                value={customer.city || ""}
-              />
-            ))}
-          </DashboardPanel>
-        </div>
+              <div
+                style={{
+                  height: "48px",
+                  width: "48px",
+                  borderRadius: "10px",
+                  border: "none",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: "#000000",
+                  flexShrink: 0,
+                }}
+              >
+                <IconComponent size={24} color="#ffffff" />
+              </div>
+            </div>
+          );
+        })}
       </div>
-    </div>
+
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "1fr 1fr",
+          gap: "24px",
+          marginTop: "32px",
+        }}
+      >
+        <DashboardPanel
+          title="Pending orders"
+          icon={HiOutlineClock}
+          href="/admin/orders"
+          emptyIcon={HiOutlineClock}
+          emptyTitle="No pending orders"
+          emptyText="Pending orders placed through checkout appear here for quick processing."
+        >
+          {pendingOrders.map((order) => (
+            <PanelRow
+              key={order.id}
+              title={order.orderCode || order.id}
+              meta={order.customerName || order.customerEmail || "Customer"}
+              value={money(order.total ?? order.amount)}
+            />
+          ))}
+        </DashboardPanel>
+
+        <DashboardPanel
+          title="Recent orders"
+          icon={HiOutlineClipboardDocumentList}
+          href="/admin/orders"
+          emptyIcon={HiOutlineClipboardDocumentList}
+          emptyTitle="No orders yet"
+          emptyText="Orders placed through checkout appear here."
+        >
+          {recentOrders.map((order) => (
+            <PanelRow
+              key={order.id}
+              title={order.orderCode || order.id}
+              meta={order.customerName || order.customerEmail || "Customer"}
+              value={money(order.total ?? order.amount)}
+            />
+          ))}
+        </DashboardPanel>
+      </div>
+
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "1fr 1fr",
+          gap: "24px",
+          marginTop: "24px",
+        }}
+      >
+        <DashboardPanel
+          title="Inventory alerts"
+          icon={HiOutlineExclamationTriangle}
+          href="/admin/inventory"
+          emptyIcon={HiOutlineExclamationTriangle}
+          emptyTitle="No inventory alerts"
+          emptyText="Products with low stock appear here for quick restocking."
+        >
+          {lowStockProducts.map((product) => (
+            <PanelRow
+              key={product.id}
+              title={product.name || product.title || "Untitled product"}
+              meta={product.id}
+              value={`${getStockTotal(product)} left`}
+            />
+          ))}
+        </DashboardPanel>
+
+        <DashboardPanel
+          title="Customers"
+          icon={HiOutlineUsers}
+          href="/admin/customers"
+          emptyIcon={HiOutlineUsers}
+          emptyTitle="No customers yet"
+          emptyText="Customers who create accounts or place orders appear here."
+          taller
+        >
+          {recentCustomers.map((customer) => (
+            <PanelRow
+              key={customer.id}
+              title={`${customer.firstName || ""} ${customer.lastName || ""}`.trim() || customer.email || "Customer"}
+              meta={customer.email || customer.phone || customer.id}
+              value={customer.city || ""}
+            />
+          ))}
+        </DashboardPanel>
+      </div>
+    </AdminPage>
   );
 }
 

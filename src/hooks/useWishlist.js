@@ -1,7 +1,7 @@
 "use client";
 
 import { useContext } from "react";
-import { WishlistContext } from "@/context/WishlistContext";
+import WishlistContext from "@/context/WishlistContext";
 
 export function useWishlist() {
   const context = useContext(WishlistContext);
@@ -10,3 +10,5 @@ export function useWishlist() {
   }
   return context;
 }
+
+export default useWishlist;

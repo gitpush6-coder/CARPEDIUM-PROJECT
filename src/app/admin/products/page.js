@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import Image from "next/image";
 import {
   HiOutlineMagnifyingGlass,
   HiOutlinePlus,
@@ -8,6 +9,7 @@ import {
   HiOutlinePencilSquare,
   HiOutlineTrash,
   HiOutlineXMark,
+  HiOutlineArrowPath,
 } from "react-icons/hi2";
 import { db } from "@/lib/firebase";
 import {
@@ -19,15 +21,19 @@ import {
   serverTimestamp,
   updateDoc,
 } from "firebase/firestore";
-import {
-  deleteObject,
-  ref,
-  uploadBytes,
-  getDownloadURL,
-} from "firebase/storage";
+import { deleteObject, ref } from "firebase/storage";
 
 import { storage } from "@/lib/firebase";
 import { useViewportFlags } from "@/lib/useViewportFlags";
+import { buildProductStoragePath, uploadProductImageAsset } from "@/services/uploadService";
+import AdminPage from "@/components/admin/common/AdminPage";
+import AdminToolbar from "@/components/admin/common/AdminToolbar";
+import AdminSearch from "@/components/admin/common/AdminSearch";
+import AdminBreadcrumb from "@/components/admin/common/AdminBreadcrumb";
+import EmptyState from "@/components/admin/common/EmptyState";
+import LoadingState from "@/components/admin/common/LoadingState";
+import DeleteDialog from "@/components/admin/common/DeleteDialog";
+import AdminPagination from "@/components/admin/common/AdminPagination";
 
 const formatProductPrice = (price) => {
   if (price === undefined || price === null || price === "") return "—";
@@ -64,12 +70,127 @@ const getProductStorageUrls = (product) => [
   ...(product.colors || []).flatMap((color) => color.images || []),
 ].filter(Boolean);
 
-const getProductImageFolderName = (productName) =>
-  productName
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "") || "untitled_product";
+const getProductStorageContext = (productData = {}) => ({
+  categorySlug: productData.categorySlug || productData.categoryId || "category",
+  subCategorySlug: productData.subCategorySlug || productData.subCategoryId || "subcategory",
+  productSlug: productData.slug || productData.name || "product",
+});
+
+const createColorImageState = (imageUrls = []) =>
+  imageUrls.map((url) => ({
+    url,
+    preview: url,
+    file: null,
+    isExisting: true,
+  }));
+
+const createEmptyProductData = () => ({
+  brand: "",
+  name: "",
+  slug: "",
+  categoryId: "",
+  categoryName: "",
+  categorySlug: "",
+  subCategoryId: "",
+  subCategoryName: "",
+  subCategorySlug: "",
+  price: "",
+  salePrice: "",
+  thumbnail: "",
+  description: "",
+  editorsNote: "",
+  sizeAndFit: "",
+  detailsAndCare: "",
+  deliveryAndReturns: "",
+  featured: false,
+  status: "active",
+  colors: [{ colorName: "", colorCode: "", images: [] }],
+  variants: [{ sku: "", color: "", size: "", stock: "" }],
+  shownHereWith: [],
+  seo: { metaTitle: "", metaDescription: "" },
+  galleryImages: [],
+});
+
+const validateProductData = (productData) => {
+  const errors = {};
+  const trimmedName = String(productData.name || "").trim();
+  const trimmedCategoryId = String(productData.categoryId || "").trim();
+  const priceValue = Number(productData.price);
+  const salePriceValue = productData.salePrice === "" || productData.salePrice === null || productData.salePrice === undefined
+    ? null
+    : Number(productData.salePrice);
+
+  if (!trimmedName) {
+    errors.name = "Title is required.";
+  }
+
+  if (!trimmedCategoryId) {
+    errors.categoryId = "Please select a category.";
+  }
+
+  if (productData.price === "" || Number.isNaN(priceValue) || priceValue <= 0) {
+    errors.price = "Price must be greater than zero.";
+  }
+
+  if (salePriceValue !== null && (Number.isNaN(salePriceValue) || salePriceValue < 0)) {
+    errors.salePrice = "Sale price cannot be negative.";
+  }
+
+  if (salePriceValue !== null && priceValue > 0 && salePriceValue > priceValue) {
+    errors.salePrice = "Sale price cannot exceed base price.";
+  }
+
+  const variantIssues = [];
+  (productData.variants || []).forEach((variant, index) => {
+    const hasValues = [variant.sku, variant.color, variant.size, variant.stock].some((value) => String(value || "").trim() !== "");
+    if (!hasValues) return;
+
+    if (!String(variant.sku || "").trim()) {
+      variantIssues.push(`Variant ${index + 1} is missing an SKU.`);
+    }
+
+    if (!String(variant.size || "").trim() && !String(variant.color || "").trim()) {
+      variantIssues.push(`Variant ${index + 1} needs either a size or color.`);
+    }
+
+    if (variant.stock !== "" && variant.stock !== null && variant.stock !== undefined) {
+      const stockValue = Number(variant.stock);
+      if (Number.isNaN(stockValue) || stockValue < 0) {
+        variantIssues.push(`Variant ${index + 1} stock must be zero or greater.`);
+      }
+    }
+  });
+
+  if (variantIssues.length) {
+    errors.variants = variantIssues;
+  }
+
+  return errors;
+};
+
+const deleteProductStorageAssets = async (product) => {
+  if (!product) return;
+
+  const storageContext = getProductStorageContext(product);
+  const folderPath = buildProductStoragePath({
+    ...storageContext,
+    assetType: "base",
+  });
+
+  const assetPaths = [
+    `${folderPath}/thumbnail/thumbnail.jpg`,
+    ...Array.from({ length: 8 }, (_, index) => `${folderPath}/gallery/${String(index + 1).padStart(2, "0")}.jpg`),
+  ];
+
+  const colorPaths = (product.colors || [])
+    .map((color) => color.colorName)
+    .filter(Boolean)
+    .map((colorName) => `${buildProductStoragePath({ ...storageContext, colorName, assetType: "color" })}/01.jpg`);
+
+  await Promise.allSettled(
+    [...assetPaths, ...colorPaths].map((assetPath) => deleteObject(ref(storage, assetPath)))
+  );
+};
 
 export default function ProductsPage() {
   const { isMax768, isMax480 } = useViewportFlags();
@@ -78,6 +199,16 @@ export default function ProductsPage() {
   const [showModal, setShowModal] = useState(false);
   const [productItems, setProductItems] = useState([]);
   const [editingProduct, setEditingProduct] = useState(null);
+  const [loadingProducts, setLoadingProducts] = useState(true);
+  const [loadingCategories, setLoadingCategories] = useState(true);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [sortKey, setSortKey] = useState("name");
+  const [sortDirection, setSortDirection] = useState("asc");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [pendingDeleteProduct, setPendingDeleteProduct] = useState(null);
+  const [deletingProduct, setDeletingProduct] = useState(false);
 
   useEffect(() => {
     const unsubscribe = onSnapshot(
@@ -89,8 +220,13 @@ export default function ProductsPage() {
             ...productDocument.data(),
           }))
         );
+        setLoadingProducts(false);
       },
-      (error) => console.error("Unable to load products:", error)
+      (error) => {
+        console.error("Unable to load products:", error);
+        setErrorMessage("Unable to load products right now.");
+        setLoadingProducts(false);
+      }
     );
 
     return unsubscribe;
@@ -118,47 +254,97 @@ export default function ProductsPage() {
           });
 
         setCategoryItems(data);
+        setLoadingCategories(false);
       },
-      (error) => console.error("Unable to load categories:", error)
+      (error) => {
+        console.error("Unable to load categories:", error);
+        setLoadingCategories(false);
+      }
     );
 
     return unsubscribe;
   }, []);
 
-  const selectedCategory = categoryItems.find(
-    (category) => category.id === activeCategory
-  );
+  const selectedCategory = categoryItems.find((category) => category.id === activeCategory);
 
-  const filteredProductItems = selectedCategory
-    ? productItems.filter((product) => {
-      const productCategories = [
+  const filteredProductItems = useMemo(() => {
+    const term = searchTerm.trim().toLowerCase();
+    const list = selectedCategory
+      ? productItems.filter((product) => {
+        const productCategories = [product.categoryId, product.category, product.categorySlug]
+          .filter(Boolean)
+          .map((value) => String(value).toLowerCase());
+
+        const selectedCategoryValues = [selectedCategory.id, selectedCategory.slug, selectedCategory.name]
+          .filter(Boolean)
+          .map((value) => String(value).toLowerCase());
+
+        return selectedCategoryValues.some((categoryValue) => productCategories.includes(categoryValue));
+      })
+      : productItems;
+
+    if (!term) return list;
+
+    return list.filter((product) => {
+      const searchable = [
+        product.name,
+        product.title,
+        product.slug,
+        product.categoryName,
         product.categoryId,
         product.category,
-        product.categorySlug,
       ]
         .filter(Boolean)
-        .map((value) => String(value).toLowerCase());
+        .join(" ")
+        .toLowerCase();
 
-      const selectedCategoryValues = [
-        selectedCategory.id,
-        selectedCategory.slug,
-        selectedCategory.name,
-      ]
-        .filter(Boolean)
-        .map((value) => String(value).toLowerCase());
+      return searchable.includes(term);
+    });
+  }, [productItems, searchTerm, selectedCategory]);
 
-      return selectedCategoryValues.some((categoryValue) =>
-        productCategories.includes(categoryValue)
-      );
-    })
-    : productItems;
+  const sortedProductItems = useMemo(() => {
+    const sortableItems = [...filteredProductItems];
+    sortableItems.sort((left, right) => {
+      const leftValue = String(left[sortKey] || "").toLowerCase();
+      const rightValue = String(right[sortKey] || "").toLowerCase();
+      const leftNumber = Number(left[sortKey]);
+      const rightNumber = Number(right[sortKey]);
+      const isNumeric = Number.isFinite(leftNumber) && Number.isFinite(rightNumber);
+
+      let comparison = 0;
+      if (isNumeric) {
+        comparison = leftNumber - rightNumber;
+      } else {
+        comparison = leftValue.localeCompare(rightValue);
+      }
+
+      return sortDirection === "asc" ? comparison : -comparison;
+    });
+
+    return sortableItems;
+  }, [filteredProductItems, sortDirection, sortKey]);
+
+  const totalPages = Math.max(1, Math.ceil(sortedProductItems.length / 8));
+  const paginatedProductItems = useMemo(() => {
+    const startIndex = (currentPage - 1) * 8;
+    return sortedProductItems.slice(startIndex, startIndex + 8);
+  }, [currentPage, sortedProductItems]);
 
   const handleDeleteProduct = async (product) => {
+    setPendingDeleteProduct(product);
+    setDeleteDialogOpen(true);
+  };
+
+  const confirmDeleteProduct = async () => {
+    if (!pendingDeleteProduct) return;
+
+    setDeletingProduct(true);
     try {
-      const storageUrls = [...new Set(getProductStorageUrls(product))];
-      const deletionResults = await Promise.allSettled(
-        storageUrls.map(async (url) => deleteObject(ref(storage, url)))
-      );
+      const storageUrls = [...new Set(getProductStorageUrls(pendingDeleteProduct))];
+      const deletionResults = await Promise.allSettled([
+        ...storageUrls.map(async (url) => deleteObject(ref(storage, url))),
+        deleteProductStorageAssets(pendingDeleteProduct),
+      ]);
 
       deletionResults.forEach((result) => {
         if (result.status === "rejected") {
@@ -166,559 +352,242 @@ export default function ProductsPage() {
         }
       });
 
-      await deleteDoc(doc(db, "products", product.id));
+      await deleteDoc(doc(db, "products", pendingDeleteProduct.id));
+      setErrorMessage("");
     } catch (error) {
       console.error("Unable to delete product:", error);
+      setErrorMessage("Unable to delete product. Please try again.");
+    } finally {
+      setDeletingProduct(false);
+      setDeleteDialogOpen(false);
+      setPendingDeleteProduct(null);
     }
   };
 
   return (
-    <div
-      style={{
-        minHeight: "100vh",
+    <AdminPage
+      title="Products"
+      description="Manage your product catalog, images, and variants from one place."
+      bodyStyle={{
         background: "#ffffff",
-        color: "#333333",
-        fontFamily: "Times New Roman, serif",
-        padding: isMax768 ? "10px" : undefined,
+        border: "1px solid #000000",
+        borderRadius: isMax768 ? "12px" : "16px",
+        padding: isMax768 ? "16px" : "24px",
+        marginTop: "32px",
       }}
-    >
-      <div style={{ padding: isMax480 ? "12px" : isMax768 ? "18px" : "32px" }}>
-        {/* Heading */}
-        <div style={{ marginBottom: "24px" }}>
-          <h1
-            style={{
-              fontSize: "32px",
-              fontWeight: 600,
-              letterSpacing: "-1px",
-              margin: "0 0 8px 0",
-              lineHeight: "1.2",
-              color: "#000000",
-              fontFamily: "Times New Roman, serif",
-            }}
-          >
-            Products
-          </h1>
-          <p
-            style={{
-              color: "#9ca3af",
-              fontSize: "16px",
-              margin: "0",
-              fontWeight: 400,
-              lineHeight: "1.5",
-            }}
-          >
-            Manage your t-shirt catalog. Published products show on the shop (same browser). Check &quot;Published on shop&quot; when saving.
-          </p>
-        </div>
-
-        {/* Main Container - Light Background */}
-        <div
-          style={{
-            background: "#ffffff",
-            border: "1px solid #000000",
-            borderRadius: isMax768 ? "12px" : "16px",
-            padding: isMax768 ? "16px" : "24px",
-            marginTop: "32px",
-          }}
-        >
-          {/* Search and Buttons Row */}
-          <div
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              alignItems: isMax768 ? "stretch" : "center",
-              flexDirection: isMax768 ? "column" : "row",
-              justifyContent: "space-between",
-              gap: isMax768 ? "14px" : "24px",
-            }}
-          >
-            <div
-              style={{
-                position: "relative",
-                minWidth: 0,
-                flex: 1,
-                width: "100%",
+      actions={(
+        <>
+          <AdminBreadcrumb items={[{ label: "Admin", href: "/admin/dashboard" }, { label: "Products" }]} />
+          <AdminToolbar style={{ gap: "16px", justifyContent: "space-between", marginTop: "8px" }}>
+            <AdminSearch
+              value={searchTerm}
+              onChange={(event) => {
+                setSearchTerm(event.target.value);
+                setCurrentPage(1);
               }}
-            >
-              <div
-                style={{
-                  position: "absolute",
-                  top: 0,
-                  bottom: 0,
-                  left: "16px",
-                  display: "flex",
-                  alignItems: "center",
-                  color: "#7f7f7f",
-                }}
-              >
-                <HiOutlineMagnifyingGlass size={18} color="#000000" />
-              </div>
-              <input
-                type="search"
-                placeholder="Search products..."
-                style={{
-                  width: "100%",
-                  borderRadius: "16px",
-                  border: "1px solid #7f7f7f",
-                  background: "#ffffff",
-                  color: "#000000",
-                  padding: "12px 16px 12px 44px",
-                  fontSize: "16px",
-                  outline: "none",
-                  minHeight: "48px",
-                  fontFamily: "Times New Roman, serif",
-                }}
-              />
-            </div>
-
-            <div
+              placeholder="Search products..."
+              containerStyle={{ maxWidth: isMax768 ? "100%" : "360px" }}
+            />
+            <button
+              type="button"
+              onClick={() => {
+                setEditingProduct(null);
+                setShowModal(true);
+              }}
               style={{
-                display: "flex",
-                gap: "12px",
-                flexWrap: "wrap",
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: "8px",
+                borderRadius: "16px",
+                background: "#f5f5f5",
+                color: "#000000",
+                padding: "12px 22px",
+                fontSize: "16px",
+                fontWeight: 600,
+                border: "1px solid #7f7f7f",
+                cursor: "pointer",
+                transition: "all 0.2s ease",
                 width: isMax768 ? "100%" : undefined,
               }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.background = "#000000";
+                e.currentTarget.style.color = "#ffffff";
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.background = "#f5f5f5";
+                e.currentTarget.style.color = "#000000";
+              }}
             >
-              <button
-                type="button"
-                onClick={() => {
-                  setEditingProduct(null);
-                  setShowModal(true);
-                }}
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: "8px",
-                  borderRadius: "16px",
-                  background: "#f5f5f5",
-                  color: "#000000",
-                  padding: "12px 22px",
-                  fontSize: "16px",
-                  fontWeight: 600,
-                  border: "1px solid #7f7f7f",
-                  cursor: "pointer",
-                  transition: "all 0.2s ease",
-                  width: isMax768 ? "100%" : undefined,
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.background = "#000000";
-                  e.currentTarget.style.color = "#ffffff";
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.background = "#f5f5f5";
-                  e.currentTarget.style.color = "#000000";
-                }}
-              >
-                <HiOutlinePlus size={18} color="inherit" />
-                Add Product
-              </button>
+              <HiOutlinePlus size={18} color="inherit" />
+              Add Product
+            </button>
+          </AdminToolbar>
+          <div style={{ marginTop: "16px", display: "flex", flexWrap: "wrap", gap: "10px", alignItems: "center" }}>
+            <select
+              value={sortKey}
+              onChange={(event) => setSortKey(event.target.value)}
+              style={{ border: "1px solid #7f7f7f", borderRadius: "999px", padding: "8px 14px", background: "#ffffff", color: "#000000" }}
+            >
+              <option value="name">Sort by Name</option>
+              <option value="price">Sort by Price</option>
+              <option value="status">Sort by Status</option>
+            </select>
+            <button
+              type="button"
+              onClick={() => setSortDirection((current) => (current === "asc" ? "desc" : "asc"))}
+              style={{ border: "1px solid #7f7f7f", borderRadius: "999px", padding: "8px 14px", background: "#ffffff", color: "#000000" }}
+            >
+              {sortDirection === "asc" ? "Ascending" : "Descending"}
+            </button>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
+              {[
+                { id: "All", name: "All" },
+                ...categoryItems,
+              ].map((category) => {
+                const selected = activeCategory === category.id;
+                return (
+                  <button
+                    key={category.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveCategory(category.id);
+                      setCurrentPage(1);
+                    }}
+                    style={{
+                      borderRadius: "999px",
+                      padding: "10px 18px",
+                      fontSize: "12px",
+                      fontWeight: 700,
+                      letterSpacing: "0.15em",
+                      textTransform: "uppercase",
+                      border: selected ? "1px solid #000000" : "1px solid #7f7f7f",
+                      cursor: "pointer",
+                      background: selected ? "#000000" : "#ffffff",
+                      color: selected ? "#ffffff" : "#000000",
+                      transition: "all 0.2s ease",
+                    }}
+                  >
+                    {category.name}
+                  </button>
+                );
+              })}
             </div>
           </div>
+        </>
+      )}
+    >
+      {errorMessage ? (
+        <div style={{ marginBottom: "16px", border: "1px solid #dc2626", borderRadius: "12px", padding: "12px 14px", background: "#fef2f2", color: "#991b1b" }}>
+          {errorMessage}
+        </div>
+      ) : null}
 
-          {/* Category Filter Buttons */}
+      {loadingProducts || loadingCategories ? (
+        <LoadingState message="Loading products and categories..." />
+      ) : productItems.length === 0 ? (
+        <EmptyState title="No products yet" description="Add a product here to start building your catalog." icon={HiOutlineShoppingBag} />
+      ) : filteredProductItems.length === 0 ? (
+        <EmptyState title="No products match your search" description="Try a different keyword or switch categories to see more products." icon={HiOutlineMagnifyingGlass} />
+      ) : (
+        <>
           <div
             style={{
               marginTop: "24px",
-              display: "flex",
-              flexWrap: "wrap",
-              gap: "12px",
+              marginLeft: isMax768 ? "-16px" : undefined,
+              marginRight: isMax768 ? "-16px" : undefined,
+              overflowX: "auto",
+              borderRadius: isMax768 ? 0 : "16px",
+              borderTop: "1px solid #7f7f7f",
+              borderBottom: "1px solid #7f7f7f",
+              borderLeft: isMax768 ? 0 : "1px solid #7f7f7f",
+              borderRight: isMax768 ? 0 : "1px solid #7f7f7f",
             }}
           >
-            {[
-              { id: "All", name: "All" },
-              ...categoryItems,
-            ].map((category) => {
-              const selected = activeCategory === category.id;
-              return (
-                <button
-                  key={category.id}
-                  type="button"
-                  onClick={() => setActiveCategory(category.id)}
-                  style={{
-                    borderRadius: "999px",
-                    padding: "10px 18px",
-                    fontSize: "12px",
-                    fontWeight: 700,
-                    letterSpacing: "0.15em",
-                    textTransform: "uppercase",
-                    border: selected ? "1px solid #000000" : "1px solid #7f7f7f",
-                    cursor: "pointer",
-                    background: selected ? "#000000" : "#ffffff",
-                    color: selected ? "#ffffff" : "#000000",
-                    transition: "all 0.2s ease",
-                  }}
-                >
-                  {category.name}
-                </button>
-              );
-            })}
-          </div>
-
-          {productItems.length === 0 ? (
-            <div
-              style={{
-                marginTop: "32px",
-                padding: "50px 0",
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                justifyContent: "center",
-                textAlign: "center",
-              }}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  color: "#000000",
-                  marginBottom: "16px",
-                }}
-              >
-                <HiOutlineShoppingBag size={48} />
-              </div>
-              <h2
-                style={{
-                  fontSize: "28px",
-                  fontWeight: 600,
-                  margin: "0 0 12px 0",
-                  color: "#000000",
-                  fontFamily: "Times New Roman, serif",
-                }}
-              >
-                No products yet
-              </h2>
-              <p
-                style={{
-                  margin: 0,
-                  color: "#7f7f7f",
-                  fontSize: "15px",
-                  lineHeight: 1.8,
-                  fontFamily: "Times New Roman, serif",
-                  textAlign: "center",
-                }}
-              >
-                Add a product here.
-              </p>
-            </div>
-          ) : filteredProductItems.length === 0 ? (
-            <div
-              style={{
-                marginTop: "32px",
-                padding: "50px 0",
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                justifyContent: "center",
-                textAlign: "center",
-              }}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  color: "#000000",
-                  marginBottom: "16px",
-                }}
-              >
-                <HiOutlineShoppingBag size={48} />
-              </div>
-              <h2
-                style={{
-                  fontSize: "28px",
-                  fontWeight: 600,
-                  margin: "0 0 12px 0",
-                  color: "#000000",
-                  fontFamily: "Times New Roman, serif",
-                }}
-              >
-                No products found
-              </h2>
-              <p
-                style={{
-                  margin: 0,
-                  color: "#7f7f7f",
-                  fontSize: "15px",
-                  lineHeight: 1.8,
-                  fontFamily: "Times New Roman, serif",
-                  textAlign: "center",
-                }}
-              >
-                No products are assigned to this category.
-              </p>
-            </div>
-          ) : (
-            <div
-              style={{
-                marginTop: "32px",
-                marginLeft: isMax768 ? "-16px" : undefined,
-                marginRight: isMax768 ? "-16px" : undefined,
-                overflowX: "auto",
-                borderRadius: isMax768 ? 0 : "16px",
-                borderTop: "1px solid #7f7f7f",
-                borderBottom: "1px solid #7f7f7f",
-                borderLeft: isMax768 ? 0 : "1px solid #7f7f7f",
-                borderRight: isMax768 ? 0 : "1px solid #7f7f7f",
-              }}
-            >
-              <table
-                style={{
-                  width: "100%",
-                  borderCollapse: "collapse",
-                  minWidth: "920px",
-                }}
-              >
-                <thead>
-                  <tr
-                    style={{
-                      background: "#f5f5f5",
-                      color: "#000000",
-                      textAlign: "left",
-                      fontSize: "14px",
-                      fontWeight: 700,
-                      letterSpacing: "0.1em",
-                      borderBottom: "1px solid #7f7f7f",
-                    }}
-                  >
-                    <th style={{ padding: "16px 20px", textAlign: "left" }}>Product</th>
-                    <th style={{ padding: "16px 20px", textAlign: "left" }}>Category</th>
-                    <th style={{ padding: "16px 20px", textAlign: "left" }}>Price</th>
-                    <th style={{ padding: "16px 20px", textAlign: "left" }}>Stock</th>
-                    <th style={{ padding: "16px 20px", textAlign: "left" }}>Sizes</th>
-                    <th style={{ padding: "16px 20px", textAlign: "left" }}>Status</th>
-                    <th style={{ padding: "16px 20px", textAlign: "left" }}>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredProductItems.map(product => (
-                    <tr
-                      key={product.id}
-                      style={{
-                        background: "#ffffff",
-                        borderBottom: "1px solid #e5e5e5",
-                      }}
-                    >
-                      <td
-                        style={{
-                          padding: "16px 20px",
-                          verticalAlign: "middle",
-                        }}
-                      >
-                        <div
-                          style={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: "16px",
-                          }}
-                        >
-                          {(product.thumbnail || product.galleryImages?.[0]) ? (
-                            <img
-                              src={product.thumbnail || product.galleryImages[0]}
-                              alt={product.name || product.title || "Product"}
-                              style={{
-                                width: "68px",
-                                height: "68px",
-                                flexShrink: 0,
-                                objectFit: "cover",
-                                borderRadius: "10px",
-                                border: "1px solid #e5e5e5",
-                              }}
-                            />
-                          ) : (
-                            <div
-                              style={{
-                                width: "68px",
-                                height: "68px",
-                                flexShrink: 0,
-                                borderRadius: "10px",
-                                background: "#f5f5f5",
-                                border: "1px solid #e5e5e5",
-                                display: "flex",
-                                alignItems: "center",
-                                justifyContent: "center",
-                                color: "#7f7f7f",
-                                fontSize: "12px",
-                                fontWeight: 700,
-                              }}
-                            >
-                              IMG
-                            </div>
-                          )}
-                          <div>
-                            <div
-                              style={{
-                                fontWeight: 700,
-                                fontSize: "14px",
-                                color: "#000000",
-                              }}
-                            >
-                              {product.name || product.title || "Untitled product"}
-                            </div>
-                            <div
-                              style={{
-                                color: "#7f7f7f",
-                                fontSize: "12px",
-                                marginTop: "4px",
-                              }}
-                            >
-                              {product.slug || product.id}
-                            </div>
+            <table style={{ width: "100%", borderCollapse: "collapse", minWidth: "920px" }}>
+              <thead>
+                <tr style={{ background: "#f5f5f5", color: "#000000", textAlign: "left", fontSize: "14px", fontWeight: 700, letterSpacing: "0.1em", borderBottom: "1px solid #7f7f7f" }}>
+                  <th style={{ padding: "16px 20px", textAlign: "left" }}>Product</th>
+                  <th style={{ padding: "16px 20px", textAlign: "left" }}>Category</th>
+                  <th style={{ padding: "16px 20px", textAlign: "left" }}>Price</th>
+                  <th style={{ padding: "16px 20px", textAlign: "left" }}>Stock</th>
+                  <th style={{ padding: "16px 20px", textAlign: "left" }}>Sizes</th>
+                  <th style={{ padding: "16px 20px", textAlign: "left" }}>Status</th>
+                  <th style={{ padding: "16px 20px", textAlign: "left" }}>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {paginatedProductItems.map((product) => (
+                  <tr key={product.id} style={{ background: "#ffffff", borderBottom: "1px solid #e5e5e5" }}>
+                    <td style={{ padding: "16px 20px", verticalAlign: "middle" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
+                        {(product.thumbnail || product.galleryImages?.[0]) ? (
+                          <Image src={product.thumbnail || product.galleryImages[0]} alt={product.name || product.title || "Product"} width={68} height={68} style={{ width: "68px", height: "68px", flexShrink: 0, objectFit: "cover", borderRadius: "10px", border: "1px solid #e5e5e5" }} />
+                        ) : (
+                          <div style={{ width: "68px", height: "68px", flexShrink: 0, borderRadius: "10px", background: "#f5f5f5", border: "1px solid #e5e5e5", display: "flex", alignItems: "center", justifyContent: "center", color: "#7f7f7f", fontSize: "12px", fontWeight: 700 }}>
+                            IMG
                           </div>
+                        )}
+                        <div>
+                          <div style={{ fontWeight: 700, fontSize: "14px", color: "#000000" }}>{product.name || product.title || "Untitled product"}</div>
+                          <div style={{ color: "#7f7f7f", fontSize: "12px", marginTop: "4px" }}>{product.slug || product.id}</div>
                         </div>
-                      </td>
-                      <td
-                        style={{
-                          padding: "16px 20px",
-                          verticalAlign: "middle",
-                          color: "#000000",
-                          fontSize: "14px",
-                        }}
-                      >
-                        {product.categoryId || product.category || "—"}
-                      </td>
-                      <td
-                        style={{
-                          padding: "16px 20px",
-                          verticalAlign: "middle",
-                          color: "#000000",
-                          fontWeight: 700,
-                          fontSize: "14px",
-                        }}
-                      >
-                        {formatProductPrice(product.price)}
-                      </td>
-                      <td
-                        style={{
-                          padding: "16px 20px",
-                          verticalAlign: "middle",
-                          color: "#000000",
-                          fontSize: "14px",
-                        }}
-                      >
-                        {getProductStock(product)}
-                      </td>
-                      <td
-                        style={{
-                          padding: "16px 20px",
-                          verticalAlign: "middle",
-                          color: "#000000",
-                          fontSize: "14px",
-                        }}
-                      >
-                        {getProductSizes(product)}
-                      </td>
-                      <td
-                        style={{
-                          padding: "16px 20px",
-                          verticalAlign: "middle",
-                        }}
-                      >
-                        <span
-                          style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            borderRadius: "999px",
-                            background: "#f0fdf4",
-                            color: "#166534",
-                            padding: "8px 16px",
-                            fontSize: "12px",
-                            fontWeight: 700,
-                            letterSpacing: "0.08em",
-                            textTransform: "uppercase",
-                            border: "1px solid #bbf7d0",
-                          }}
-                        >
-                          {product.status || "—"}
-                        </span>
-                      </td>
-                      <td
-                        style={{
-                          padding: "16px 20px",
-                          verticalAlign: "middle",
-                        }}
-                      >
-                        <div
-                          style={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: "14px",
-                          }}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingProduct(product);
-                              setShowModal(true);
-                            }}
-                            style={{
-                              border: "none",
-                              background: "transparent",
-                              color: "#000000",
-                              cursor: "pointer",
-                              padding: "8px",
-                              display: "flex",
-                              alignItems: "center",
-                              borderRadius: "6px",
-                              transition: "all 0.2s ease",
-                            }}
-                            onMouseEnter={(e) => {
-                              e.target.style.background = "#f5f5f5";
-                            }}
-                            onMouseLeave={(e) => {
-                              e.target.style.background = "transparent";
-                            }}
-                          >
-                            <HiOutlinePencilSquare size={18} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteProduct(product)}
-                            style={{
-                              border: "none",
-                              background: "transparent",
-                              color: "#000000",
-                              cursor: "pointer",
-                              padding: "8px",
-                              display: "flex",
-                              alignItems: "center",
-                              borderRadius: "6px",
-                              transition: "all 0.2s ease",
-                            }}
-                            onMouseEnter={(e) => {
-                              e.target.style.background = "#f5f5f5";
-                            }}
-                            onMouseLeave={(e) => {
-                              e.target.style.background = "transparent";
-                            }}
-                          >
-                            <HiOutlineTrash size={18} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+                      </div>
+                    </td>
+                    <td style={{ padding: "16px 20px", verticalAlign: "middle", color: "#000000", fontSize: "14px" }}>{product.categoryName || product.categoryId || product.category || "—"}</td>
+                    <td style={{ padding: "16px 20px", verticalAlign: "middle", color: "#000000", fontWeight: 700, fontSize: "14px" }}>{formatProductPrice(product.price)}</td>
+                    <td style={{ padding: "16px 20px", verticalAlign: "middle", color: "#000000", fontSize: "14px" }}>{getProductStock(product)}</td>
+                    <td style={{ padding: "16px 20px", verticalAlign: "middle", color: "#000000", fontSize: "14px" }}>{getProductSizes(product)}</td>
+                    <td style={{ padding: "16px 20px", verticalAlign: "middle" }}>
+                      <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", borderRadius: "999px", background: "#f0fdf4", color: "#166534", padding: "8px 16px", fontSize: "12px", fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", border: "1px solid #bbf7d0" }}>
+                        {product.status || "—"}
+                      </span>
+                    </td>
+                    <td style={{ padding: "16px 20px", verticalAlign: "middle" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
+                        <button type="button" onClick={() => { setEditingProduct(product); setShowModal(true); }} style={{ border: "none", background: "transparent", color: "#000000", cursor: "pointer", padding: "8px", display: "flex", alignItems: "center", borderRadius: "6px", transition: "all 0.2s ease" }}>
+                          <HiOutlinePencilSquare size={18} />
+                        </button>
+                        <button type="button" onClick={() => handleDeleteProduct(product)} style={{ border: "none", background: "transparent", color: "#000000", cursor: "pointer", padding: "8px", display: "flex", alignItems: "center", borderRadius: "6px", transition: "all 0.2s ease" }}>
+                          <HiOutlineTrash size={18} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <AdminPagination currentPage={currentPage} totalPages={totalPages} onPageChange={setCurrentPage} />
+        </>
+      )}
 
-        {showModal && (
-          <ProductForm
-            key={editingProduct?.id || "new-product"}
-            product={editingProduct}
-            categories={categoryItems}
-            onClose={() => {
-              setShowModal(false);
-              setEditingProduct(null);
-            }}
-          />
-        )}
-      </div>
-    </div>
+      <DeleteDialog
+        isOpen={deleteDialogOpen}
+        title={deletingProduct ? "Deleting product" : "Delete product"}
+        message={deletingProduct ? "Please wait while the product is removed." : "This will permanently remove the selected product and any associated storage assets."}
+        confirmLabel={deletingProduct ? "Deleting..." : "Delete"}
+        onConfirm={confirmDeleteProduct}
+        onCancel={() => {
+          if (deletingProduct) return;
+          setDeleteDialogOpen(false);
+          setPendingDeleteProduct(null);
+        }}
+      />
+
+      {showModal && (
+        <ProductForm
+          key={editingProduct?.id || "new-product"}
+          product={editingProduct}
+          categories={categoryItems}
+          onClose={() => {
+            setShowModal(false);
+            setEditingProduct(null);
+            setErrorMessage("");
+          }}
+        />
+      )}
+    </AdminPage>
   );
 }
 
@@ -829,9 +698,15 @@ function ProductForm({
         },
       ],
     }));
+
+    setColorImageStates((prev) => [...prev, []]);
   };
 
   const removeColor = (index) => {
+    const removedImages = (colorImageStates[index] || []).filter((image) => image.url);
+
+    setRemovedColorImageUrls((prev) => [...prev, ...removedImages.map((image) => image.url)]);
+    setColorImageStates((prev) => prev.filter((_, i) => i !== index));
     setProductData((prev) => ({
       ...prev,
       colors: prev.colors.filter((_, i) => i !== index),
@@ -893,6 +768,16 @@ function ProductForm({
     }));
   };
 
+  const getColorSlug = (value, fallbackIndex = 0) => {
+    const slugValue = String(value || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+
+    return slugValue || `color-${fallbackIndex + 1}`;
+  };
+
   const saveProduct = async () => {
     try {
       setUploading(true);
@@ -906,12 +791,15 @@ function ProductForm({
       const categorySlug = category?.slug || productData.categorySlug || productData.categoryId;
       const subCategoryName = subcategory?.name || productData.subCategoryName || productData.subCategoryId || "all";
       const subCategorySlug = subcategory?.slug || productData.subCategorySlug || productData.subCategoryId;
+      const productSlug = productData.slug || productData.name || "product";
 
       const uploadedUrls = [];
-      const productFolderName = getProductImageFolderName(productData.name);
-      const categoryFolder = getProductImageFolderName(categoryName);
-      const subCategoryFolder = getProductImageFolderName(subCategoryName);
-      const imageFolderPath = `products/${categoryFolder}/${subCategoryFolder}/${productFolderName}`;
+      let uploadedThumbnailUrl = "";
+      const storageContext = getProductStorageContext({
+        ...productData,
+        categorySlug,
+        subCategorySlug,
+      });
 
       for (const [index, image] of galleryImages.entries()) {
         if (!image.file) {
@@ -919,12 +807,53 @@ function ProductForm({
           continue;
         }
 
-        const fileName = `${image.file.lastModified}-${index}-${image.file.name}`;
-        const storageRef = ref(storage, `${imageFolderPath}/${fileName}`);
+        const uploadResult = await uploadProductImageAsset(image.file, {
+          ...storageContext,
+          assetType: "gallery",
+          index,
+        });
 
-        await uploadBytes(storageRef, image.file);
-        uploadedUrls.push(await getDownloadURL(storageRef));
+        uploadedUrls.push(uploadResult.url);
+
+        if (!uploadedThumbnailUrl) {
+          const thumbnailResult = await uploadProductImageAsset(image.file, {
+            ...storageContext,
+            assetType: "thumbnail",
+          });
+          uploadedThumbnailUrl = thumbnailResult.url;
+        }
       }
+
+      const colorPayload = await Promise.all(
+        productData.colors.map(async (color, colorIndex) => {
+          const colorImages = colorImageStates[colorIndex] || [];
+          const existingColorImageUrls = colorImages.filter((image) => !image.file && image.url).map((image) => image.url);
+          const pendingColorImages = colorImages.filter((image) => image.file);
+          const uploadedColorImageUrls = [...existingColorImageUrls];
+
+          for (const [imageIndex, imageItem] of pendingColorImages.entries()) {
+            const uploadIndex = existingColorImageUrls.length + imageIndex;
+            const extension = imageItem.file.name.includes(".")
+              ? imageItem.file.name.slice(imageItem.file.name.lastIndexOf("."))
+              : ".jpg";
+
+            const uploadResult = await uploadProductImageAsset(imageItem.file, {
+              ...storageContext,
+              colorName: getColorSlug(color.colorName, colorIndex),
+              assetType: "color",
+              fileName: `${String(uploadIndex + 1).padStart(2, "0")}${extension}`,
+              index: uploadIndex,
+            });
+
+            uploadedColorImageUrls.push(uploadResult.url);
+          }
+
+          return {
+            ...color,
+            images: uploadedColorImageUrls,
+          };
+        })
+      );
 
       const productFields = { ...productData };
       delete productFields.id;
@@ -938,9 +867,10 @@ function ProductForm({
         subCategoryName,
         subCategorySlug,
         galleryImages: uploadedUrls,
-        thumbnail: uploadedUrls.includes(productData.thumbnail)
+        thumbnail: uploadedThumbnailUrl || (uploadedUrls.includes(productData.thumbnail)
           ? productData.thumbnail
-          : uploadedUrls[0] || "",
+          : uploadedUrls[0] || ""),
+        colors: colorPayload,
         updatedAt: serverTimestamp(),
       };
 
@@ -956,6 +886,18 @@ function ProductForm({
         deletedImageResults.forEach((result) => {
           if (result.status === "rejected") {
             console.error("Unable to delete a replaced product image:", result.reason);
+          }
+        });
+
+        const deletedColorImageResults = await Promise.allSettled(
+          [...new Set(removedColorImageUrls)].map(async (url) =>
+            deleteObject(ref(storage, url))
+          )
+        );
+
+        deletedColorImageResults.forEach((result) => {
+          if (result.status === "rejected") {
+            console.error("Unable to delete a color image:", result.reason);
           }
         });
       } else {
@@ -982,6 +924,11 @@ function ProductForm({
       .replace(/[^\w-]+/g, "");
 
   const [uploading, setUploading] = useState(false);
+
+  const [colorImageStates, setColorImageStates] = useState(() =>
+    (product?.colors || []).map((color) => createColorImageState(color.images || []))
+  );
+  const [removedColorImageUrls, setRemovedColorImageUrls] = useState([]);
 
   const [galleryImages, setGalleryImages] = useState(() => {
     const storedImages = product?.galleryImages?.length
@@ -1037,6 +984,49 @@ function ProductForm({
       }
 
       return prev.filter((_, index) => index !== indexToRemove);
+    });
+  };
+
+  const handleColorImageUpload = (colorIndex, files) => {
+    const selectedFiles = Array.from(files || []);
+
+    if (!selectedFiles.length) return;
+
+    setColorImageStates((prev) =>
+      prev.map((images, index) =>
+        index === colorIndex
+          ? [
+              ...images,
+              ...selectedFiles.map((file) => ({
+                url: "",
+                preview: URL.createObjectURL(file),
+                file,
+                isExisting: false,
+              })),
+            ]
+          : images
+      )
+    );
+  };
+
+  const removeColorImage = (colorIndex, imageIndex) => {
+    setColorImageStates((prev) => {
+      const colorImages = prev[colorIndex] || [];
+      const imageToRemove = colorImages[imageIndex];
+
+      if (imageToRemove?.file && imageToRemove.preview) {
+        URL.revokeObjectURL(imageToRemove.preview);
+      }
+
+      if (imageToRemove?.url) {
+        setRemovedColorImageUrls((current) => [...current, imageToRemove.url]);
+      }
+
+      return prev.map((images, index) =>
+        index === colorIndex
+          ? images.filter((_, currentIndex) => currentIndex !== imageIndex)
+          : images
+      );
     });
   };
 
@@ -1625,9 +1615,11 @@ function ProductForm({
                           height: "100px",
                         }}
                       >
-                        <img
+                        <Image
                           src={image.preview}
                           alt={`Product preview ${index + 1}`}
+                          width={100}
+                          height={100}
                           style={{
                             width: "100%",
                             height: "100%",
@@ -1769,58 +1761,165 @@ function ProductForm({
           >
             <h3>Color Variants</h3>
 
-            {productData.colors.map(
-              (color, index) => (
+            {productData.colors.map((color, index) => {
+              const colorImages = colorImageStates[index] || [];
+
+              return (
                 <div
                   key={index}
                   style={{
                     marginTop: "16px",
-                    display: "grid",
-                    gridTemplateColumns: isMax768 ? "1fr" : "1fr 1fr auto",
-                    gap: "12px",
+                    border: "1px solid #e5e7eb",
+                    borderRadius: "14px",
+                    padding: "14px",
+                    background: "#ffffff",
                   }}
                 >
-                  <input
-                    style={inputStyle}
-                    placeholder="Red"
-                    value={color.colorName}
-                    onChange={(e) =>
-                      handleColorChange(
-                        index,
-                        "colorName",
-                        e.target.value
-                      )
-                    }
-                  />
-
-                  <input
-                    style={inputStyle}
-                    placeholder="#FF0000"
-                    value={color.colorCode}
-                    onChange={(e) =>
-                      handleColorChange(
-                        index,
-                        "colorCode",
-                        e.target.value
-                      )
-                    }
-                  />
-
-                  <button
-                    onClick={() =>
-                      removeColor(index)
-                    }
+                  <div
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: isMax768 ? "1fr" : "1fr 1fr auto",
+                      gap: "12px",
+                    }}
                   >
-                    Remove
-                  </button>
+                    <input
+                      style={inputStyle}
+                      placeholder="Red"
+                      value={color.colorName}
+                      onChange={(e) =>
+                        handleColorChange(index, "colorName", e.target.value)
+                      }
+                    />
+
+                    <input
+                      style={inputStyle}
+                      placeholder="#FF0000"
+                      value={color.colorCode}
+                      onChange={(e) =>
+                        handleColorChange(index, "colorCode", e.target.value)
+                      }
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() => removeColor(index)}
+                      style={{
+                        border: "1px solid #7f7f7f",
+                        borderRadius: "12px",
+                        background: "#ffffff",
+                        color: "#000000",
+                        cursor: "pointer",
+                      }}
+                    >
+                      Remove
+                    </button>
+                  </div>
+
+                  <div style={{ marginTop: "12px" }}>
+                    <label
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "8px",
+                        padding: "8px 12px",
+                        borderRadius: "12px",
+                        border: "1px solid #7f7f7f",
+                        background: "#ffffff",
+                        color: "#000000",
+                        cursor: "pointer",
+                      }}
+                    >
+                      Upload Images
+                      <input
+                        type="file"
+                        multiple
+                        accept="image/*"
+                        hidden
+                        onChange={(e) => {
+                          handleColorImageUpload(index, e.target.files);
+                          e.target.value = "";
+                        }}
+                      />
+                    </label>
+                  </div>
+
+                  <div
+                    style={{
+                      display: "flex",
+                      gap: "10px",
+                      flexWrap: "wrap",
+                      marginTop: "12px",
+                    }}
+                  >
+                    {colorImages.length === 0 ? (
+                      <div style={{ color: "#6b7280", fontSize: "13px" }}>
+                        No images for this color yet
+                      </div>
+                    ) : (
+                      colorImages.map((image, imageIndex) => (
+                        <div
+                          key={`${image.preview || image.url || imageIndex}`}
+                          style={{
+                            position: "relative",
+                            width: "90px",
+                            height: "90px",
+                          }}
+                        >
+                          <Image
+                            src={image.preview}
+                            alt={`${color.colorName || "Color"} preview ${imageIndex + 1}`}
+                            width={90}
+                            height={90}
+                            style={{
+                              width: "90px",
+                              height: "90px",
+                              objectFit: "cover",
+                              borderRadius: "10px",
+                              border: "1px solid #ddd",
+                            }}
+                          />
+                          <button
+                            type="button"
+                            aria-label={`Remove color image ${imageIndex + 1}`}
+                            onClick={() => removeColorImage(index, imageIndex)}
+                            style={{
+                              position: "absolute",
+                              top: "4px",
+                              right: "4px",
+                              width: "22px",
+                              height: "22px",
+                              padding: 0,
+                              border: "none",
+                              borderRadius: "50%",
+                              background: "rgba(17, 24, 39, 0.85)",
+                              color: "#ffffff",
+                              cursor: "pointer",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                            }}
+                          >
+                            <HiOutlineXMark size={14} />
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
                 </div>
-              )
-            )}
+              );
+            })}
 
             <button
+              type="button"
               onClick={addColor}
               style={{
                 marginTop: "16px",
+                border: "1px solid #7f7f7f",
+                borderRadius: "12px",
+                background: "#ffffff",
+                color: "#000000",
+                cursor: "pointer",
+                padding: "8px 14px",
               }}
             >
               + Add Color

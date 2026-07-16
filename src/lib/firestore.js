@@ -19,6 +19,44 @@ import {
   writeBatch
 } from "firebase/firestore";
 
+const sanitizeForFirestore = (value) => {
+  if (value === undefined) {
+    return undefined;
+  }
+
+  if (value === null) {
+    return null;
+  }
+
+  if (Array.isArray(value)) {
+    return value
+      .map((item) => sanitizeForFirestore(item))
+      .filter((item) => item !== undefined);
+  }
+
+  if (typeof value === "object") {
+    const sanitized = {};
+    Object.entries(value).forEach(([key, nestedValue]) => {
+      const cleanedValue = sanitizeForFirestore(nestedValue);
+      if (cleanedValue !== undefined) {
+        sanitized[key] = cleanedValue;
+      }
+    });
+    return sanitized;
+  }
+
+  return value;
+};
+
+const sanitizeDocumentData = (data) => {
+  if (data === undefined) {
+    return {};
+  }
+
+  const sanitized = sanitizeForFirestore(data);
+  return sanitized === undefined ? {} : sanitized;
+};
+
 export const getDocument = async (collectionName, docId) => {
   try {
     const docRef = doc(db, collectionName, docId);
@@ -58,12 +96,13 @@ export const getCollection = async (collectionName, options = {}) => {
 
 export const createDocument = async (collectionName, data) => {
   try {
+    const cleanedData = sanitizeDocumentData(data);
     const docRef = await addDoc(collection(db, collectionName), {
-      ...data,
+      ...cleanedData,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
-    return { id: docRef.id, ...data };
+    return { id: docRef.id, ...cleanedData };
   } catch (error) {
     throw new Error(`Failed to create document: ${error.message}`);
   }
@@ -71,12 +110,13 @@ export const createDocument = async (collectionName, data) => {
 
 export const setDocument = async (collectionName, docId, data) => {
   try {
+    const cleanedData = sanitizeDocumentData(data);
     const docRef = doc(db, collectionName, docId);
     await setDoc(docRef, {
-      ...data,
+      ...cleanedData,
       updatedAt: serverTimestamp(),
     }, { merge: true });
-    return { id: docId, ...data };
+    return { id: docId, ...cleanedData };
   } catch (error) {
     throw new Error(`Failed to set document: ${error.message}`);
   }
@@ -84,12 +124,13 @@ export const setDocument = async (collectionName, docId, data) => {
 
 export const updateDocument = async (collectionName, docId, data) => {
   try {
+    const cleanedData = sanitizeDocumentData(data);
     const docRef = doc(db, collectionName, docId);
     await updateDoc(docRef, {
-      ...data,
+      ...cleanedData,
       updatedAt: serverTimestamp(),
     });
-    return { id: docId, ...data };
+    return { id: docId, ...cleanedData };
   } catch (error) {
     throw new Error(`Failed to update document: ${error.message}`);
   }
@@ -147,9 +188,11 @@ export const batchUpdate = async (operations) => {
     operations.forEach((op) => {
       const docRef = doc(db, op.collection, op.id);
       if (op.type === "set") {
-        batch.set(docRef, { ...op.data, updatedAt: serverTimestamp() }, { merge: true });
+        const cleanedData = sanitizeDocumentData(op.data);
+        batch.set(docRef, { ...cleanedData, updatedAt: serverTimestamp() }, { merge: true });
       } else if (op.type === "update") {
-        batch.update(docRef, { ...op.data, updatedAt: serverTimestamp() });
+        const cleanedData = sanitizeDocumentData(op.data);
+        batch.update(docRef, { ...cleanedData, updatedAt: serverTimestamp() });
       } else if (op.type === "delete") {
         batch.delete(docRef);
       }

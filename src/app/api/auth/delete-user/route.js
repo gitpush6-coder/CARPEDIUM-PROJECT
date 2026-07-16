@@ -1,73 +1,48 @@
-import { adminAuth, adminDb } from "@/lib/firebase-admin";
+import { NextResponse } from "next/server";
+import { deleteUser, verifyIdToken } from "@/lib/firebase-admin";
+import { adminDb } from "@/lib/firebase-admin";
 
-export async function POST(request) {
+export async function DELETE(request) {
   try {
-    const authHeader = request.headers.get("authorization") || "";
-    const token = authHeader.startsWith("Bearer ")
-      ? authHeader.slice("Bearer ".length)
-      : "";
-    const { uid } = await request.json();
-
-    if (!uid) {
-      return Response.json(
-        { error: "User ID (uid) is required" },
-        { status: 400 }
-      );
+    const authHeader = request.headers.get("authorization");
+    if (!authHeader?.startsWith("Bearer ")) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    if (!adminAuth || !adminDb) {
-      return Response.json(
-        { error: "Firebase Admin not initialized. Please check environment variables." },
-        { status: 500 }
-      );
+    const idToken = authHeader.replace("Bearer ", "").trim();
+    let decoded;
+    try {
+      decoded = await verifyIdToken(idToken);
+    } catch {
+      return NextResponse.json({ error: "Invalid token" }, { status: 401 });
     }
 
-    if (!token) {
-      return Response.json(
-        { error: "Admin authorization token is required" },
-        { status: 401 }
-      );
-    }
+    const uid = decoded.uid;
 
-    const decodedToken = await adminAuth.verifyIdToken(token);
-    const adminSnapshot = await adminDb.collection("users").doc(decodedToken.uid).get();
-    const adminRole = adminSnapshot.exists ? adminSnapshot.data()?.role : null;
+    await adminDb.runTransaction(async (transaction) => {
+      const collections = [
+        "cart",
+        "wishlist",
+        "orders",
+        "contactMessages",
+        "customPrintingRequests",
+      ];
 
-    if (adminRole !== "ADMIN") {
-      return Response.json(
-        { error: "Admins only" },
-        { status: 403 }
-      );
-    }
-
-    // Delete user from Firebase Authentication
-    await adminAuth.deleteUser(uid);
-
-    // Also delete user from Firestore
-    await adminDb.collection("users").doc(uid).delete();
-
-    return Response.json(
-      { message: "User deleted successfully from Firebase Authentication and Firestore" },
-      { status: 200 }
-    );
-  } catch (error) {
-    // Return success even if user not found in Auth (might already be deleted)
-    if (error.code === "auth/user-not-found") {
-      // Try to delete from Firestore even if Auth user not found
-      try {
-        await adminDb.collection("users").doc(uid).delete();
-      } catch (firestoreError) {
-        // Ignore Firestore errors if Auth user not found
+      for (const collectionName of collections) {
+        const snapshot = await transaction.get(adminDb.collection(collectionName).where("userId", "==", uid));
+        snapshot.docs.forEach((doc) => transaction.delete(doc.ref));
       }
-      return Response.json(
-        { message: "User already deleted or not found in Authentication" },
-        { status: 200 }
-      );
-    }
 
-    return Response.json(
-      { error: error.message || "Failed to delete user from Authentication" },
-      { status: 500 }
-    );
+      transaction.delete(adminDb.collection("users").doc(uid));
+    });
+
+    await deleteUser(idToken);
+
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    if (process.env.NODE_ENV === "development") {
+      console.error("Delete user failed:", error);
+    }
+    return NextResponse.json({ error: error.message || "Unable to delete user" }, { status: 500 });
   }
 }

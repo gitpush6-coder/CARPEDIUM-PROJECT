@@ -1,0 +1,11 @@
+export const spacing = {
+  xs: "8px",
+  sm: "12px",
+  md: "16px",
+  lg: "24px",
+  xl: "32px",
+  xxl: "50px",
+  xxxl: "60px",
+};
+
+export default spacing;

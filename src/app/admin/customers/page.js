@@ -1,8 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
-  HiOutlineMagnifyingGlass,
   HiOutlinePlus,
   HiOutlineTrash,
   HiOutlineMapPin,
@@ -16,25 +15,37 @@ import {
 import { adminAuth, db, userManagementAuth } from "@/lib/firebase";
 import { createUserWithEmailAndPassword, signOut, updateProfile } from "firebase/auth";
 import { doc, setDoc, serverTimestamp, collection, query, where, getDocs, deleteDoc } from "firebase/firestore";
-
+import AdminPage from "@/components/admin/common/AdminPage";
+import AdminToolbar from "@/components/admin/common/AdminToolbar";
+import AdminSearch from "@/components/admin/common/AdminSearch";
+import AdminTable from "@/components/admin/common/AdminTable";
+import EmptyState from "@/components/admin/common/EmptyState";
+import LoadingState from "@/components/admin/common/LoadingState";
+import AdminBreadcrumb from "@/components/admin/common/AdminBreadcrumb";
+import DeleteDialog from "@/components/admin/common/DeleteDialog";
 
 export default function CustomersPage() {
   const [customers, setCustomers] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [pendingDeleteId, setPendingDeleteId] = useState(null);
 
-  // Fetch customers from Firestore
   useEffect(() => {
-    const fetchCustomers = async () => {
+    let cancelled = false;
+
+    const loadCustomers = async () => {
       try {
-        setLoading(true);
         const q = query(collection(db, "users"), where("role", "==", "USER"));
         const querySnapshot = await getDocs(q);
-        
-        const customersData = querySnapshot.docs.map((doc) => {
-          const data = doc.data();
+
+        if (cancelled) return;
+
+        const customersData = querySnapshot.docs.map((docItem) => {
+          const data = docItem.data();
           return {
-            id: doc.id,
+            id: docItem.id,
             name: `${data.firstName || ""} ${data.lastName || ""}`.trim(),
             email: data.email || "",
             phone: data.phone || data.contactNumber || "",
@@ -44,29 +55,46 @@ export default function CustomersPage() {
             spent: "₹0",
           };
         });
-        
+
         setCustomers(customersData);
       } catch (error) {
+        console.error("Unable to load customers:", error);
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     };
 
-    fetchCustomers();
+    loadCustomers();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  const handleDelete = async (id) => {
-    // Show confirmation dialog
-    const confirmed = window.confirm(
-      "Are you sure you want to delete this customer? This action cannot be undone."
-    );
+  const filteredCustomers = useMemo(() => {
+    const term = searchTerm.trim().toLowerCase();
+    if (!term) return customers;
 
-    if (!confirmed) {
-      return;
-    }
+    return customers.filter((customer) => {
+      const haystack = [customer.name, customer.email, customer.phone, customer.address, customer.city]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(term);
+    });
+  }, [customers, searchTerm]);
+
+  const requestDelete = (id) => {
+    setPendingDeleteId(id);
+    setDeleteDialogOpen(true);
+  };
+
+  const confirmDelete = async () => {
+    if (!pendingDeleteId) return;
 
     try {
-      // First, delete from Firebase Authentication
       let authDeleted = false;
       try {
         const token = await adminAuth.currentUser?.getIdToken();
@@ -76,405 +104,118 @@ export default function CustomersPage() {
             "Content-Type": "application/json",
             Authorization: `Bearer ${token}`,
           },
-          body: JSON.stringify({ uid: id }),
+          body: JSON.stringify({ uid: pendingDeleteId }),
         });
-
-        const authData = await response.json();
 
         if (response.ok) {
           authDeleted = true;
-        } else {
         }
       } catch (authError) {
-        // Auth deletion failed, continue with Firestore deletion
+        console.error("Unable to delete auth entry:", authError);
       }
 
-      // Then, delete from Firestore
-      await deleteDoc(doc(db, "users", id));
+      await deleteDoc(doc(db, "users", pendingDeleteId));
+      setCustomers((current) => current.filter((customer) => customer.id !== pendingDeleteId));
 
-      // Remove from UI immediately
-      setCustomers((current) => current.filter((customer) => customer.id !== id));
-      
-      alert("Customer deleted successfully!");
+      if (authDeleted) {
+        alert("Customer deleted successfully!");
+      }
     } catch (firestoreError) {
       alert("Failed to delete customer: " + (firestoreError?.message || "Unknown error"));
+    } finally {
+      setPendingDeleteId(null);
+      setDeleteDialogOpen(false);
     }
   };
 
   return (
-    <div
-      style={{
-        minHeight: "100vh",
-        padding: "32px",
-        background: "#ffffff",
-        color: "#333333",
-        fontFamily: "Times New Roman, serif",
-      }}
-    >
-      <div style={{ marginBottom: "24px" }}>
-        <h1
-          style={{
-            fontSize: "32px",
-            fontWeight: 600,
-            letterSpacing: "-1px",
-            margin: "0 0 8px 0",
-            lineHeight: "1.2",
-            color: "#000000",
-            fontFamily: "Times New Roman, serif",
-          }}
-        >
-          Customers
-        </h1>
-        <p
-          style={{
-            color: "#9ca3af",
-            fontSize: "16px",
-            margin: "0",
-            fontWeight: 400,
-            lineHeight: "1.5",
-          }}
-        >
-          Buyers across all orders & campaigns.
-        </p>
-      </div>
-
-      <div
-        style={{
-          background: "#ffffff",
-          border: "1px solid #000000",
-          borderRadius: "16px",
-          padding: "24px",
-          marginTop: "32px",
-        }}
-      >
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: "24px",
-          }}
-        >
-          <div
-            style={{
-              position: "relative",
-              minWidth: 0,
-              flex: 1,
-              width: "100%",
-            }}
-          >
-            <div
-              style={{
-                position: "absolute",
-                top: 0,
-                bottom: 0,
-                left: "16px",
-                display: "flex",
-                alignItems: "center",
-                color: "#7f7f7f",
-              }}
-            >
-              <HiOutlineMagnifyingGlass size={18} color="#000000" />
-            </div>
-
-            <input
-              type="search"
+    <AdminPage
+      title="Customers"
+      description="Buyers across all orders & campaigns."
+      bodyStyle={{ background: "#ffffff", border: "1px solid #000000", borderRadius: "16px", padding: "24px", marginTop: "32px" }}
+      actions={(
+        <>
+          <AdminBreadcrumb items={[{ label: "Admin", href: "/admin/dashboard" }, { label: "Customers" }]} />
+          <AdminToolbar style={{ gap: "24px", justifyContent: "space-between", marginTop: "8px" }}>
+            <AdminSearch
+              value={searchTerm}
+              onChange={(event) => setSearchTerm(event.target.value)}
               placeholder="Search by name, email, address, city..."
-              style={{
-                width: "100%",
-                borderRadius: "16px",
-                border: "1px solid #7f7f7f",
-                background: "#ffffff",
-                color: "#000000",
-                padding: "12px 16px 12px 44px",
-                fontSize: "16px",
-                outline: "none",
-                minHeight: "48px",
-                fontFamily: "Times New Roman, serif",
-              }}
+              containerStyle={{ maxWidth: "100%" }}
             />
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setShowModal(true)}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: "8px",
-              borderRadius: "16px",
-              background: "#f5f5f5",
-              color: "#000000",
-              padding: "12px 22px",
-              fontSize: "16px",
-              fontWeight: 600,
-              border: "1px solid #7f7f7f",
-              cursor: "pointer",
-              transition: "all 0.2s ease",
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.background = "#000000";
-              e.currentTarget.style.color = "#ffffff";
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.background = "#f5f5f5";
-              e.currentTarget.style.color = "#000000";
-            }}
-          >
-            <HiOutlinePlus size={18} color="inherit" />
-            Add Customer
-          </button>
-        </div>
-
-        <div
-          style={{
-            marginTop: "24px",
-            color: "#7f7f7f",
-            fontSize: "14px",
-            fontWeight: 500,
-          }}
-        >
-          Total: {customers.length}
-        </div>
-
-        {customers.length === 0 ? (
-          <div
-            style={{
-              marginTop: "24px",
-              padding: "50px 0",
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              justifyContent: "center",
-              textAlign: "center",
-            }}
-          >
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                color: "#000000",
-                marginBottom: "16px",
-              }}
-            >
-              <HiOutlineUsers size={48} />
-            </div>
-            <h2
-              style={{
-                fontSize: "28px",
-                fontWeight: 600,
-                margin: "0 0 12px 0",
-                color: "#000000",
-                fontFamily: "Times New Roman, serif",
-              }}
-            >
-              No customers yet
-            </h2>
-            <p
-              style={{
-                margin: 0,
-                color: "#7f7f7f",
-                fontSize: "15px",
-                lineHeight: 1.8,
-                fontFamily: "Times New Roman, serif",
-                textAlign: "center",
-              }}
-            >
-              Add a customer manually or wait for one to appear here.
-            </p>
-          </div>
-        ) : (
-          <div
-            style={{
-              marginTop: "24px",
-              overflowX: "auto",
-              borderRadius: "16px",
-              border: "1px solid #7f7f7f",
-            }}
-          >
-            <table
-              style={{
-                width: "100%",
-                borderCollapse: "collapse",
-                minWidth: "920px",
-              }}
-            >
-              <thead>
-                <tr
-                  style={{
-                    background: "#f5f5f5",
-                    color: "#000000",
-                    textAlign: "left",
-                    fontSize: "14px",
-                    fontWeight: 700,
-                    letterSpacing: "0.1em",
-                    borderBottom: "1px solid #7f7f7f",
-                  }}
-                >
-                  <th style={{ padding: "16px 20px", textAlign: "left" }}>CUSTOMER</th>
-                  <th style={{ padding: "16px 20px", textAlign: "left" }}>CONTACT</th>
-                  <th style={{ padding: "16px 20px", textAlign: "left" }}>ADDRESS</th>
-                  <th style={{ padding: "16px 20px", textAlign: "left" }}>ORDERS</th>
-                  <th style={{ padding: "16px 20px", textAlign: "left" }}>TOTAL SPENT</th>
-                  <th style={{ padding: "16px 20px", textAlign: "left" }}>ACTIONS</th>
-                </tr>
-              </thead>
-              <tbody>
-                {customers.map((customer, index) => (
-                  <tr
-                    key={customer.id}
-                    style={{
-                      background: index % 2 === 0 ? "#ffffff" : "#fafafa",
-                      borderBottom: "1px solid #e5e5e5",
-                    }}
-                  >
-                    <td style={{ padding: "16px 20px", verticalAlign: "middle" }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
-                        <div
-                          style={{
-                            width: "44px",
-                            height: "44px",
-                            borderRadius: "999px",
-                            background: "#000000",
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            color: "#ffffff",
-                            fontWeight: 700,
-                            fontSize: "14px",
-                          }}
-                        >
-                          {customer.name.charAt(0)}
-                        </div>
-                        <span style={{ fontWeight: 700, color: "#000000" }}>{customer.name}</span>
-                      </div>
-                    </td>
-                    <td
-                      style={{
-                        padding: "16px 20px",
-                        verticalAlign: "middle",
-                        color: "#000000",
-                        fontSize: "14px",
-                      }}
-                    >
-                      <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                          <HiOutlineEnvelope size={16} color="#000000" />
-                          <span>{customer.email}</span>
-                        </div>
-                        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                          <HiOutlinePhone size={16} color="#000000" />
-                          <span>{customer.phone}</span>
-                        </div>
-                      </div>
-                    </td>
-                    <td
-                      style={{
-                        padding: "16px 20px",
-                        verticalAlign: "middle",
-                        color: "#000000",
-                        fontSize: "14px",
-                      }}
-                    >
-                      <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                        <HiOutlineMapPin size={16} color="#000000" />
-                        <span>{customer.address}, {customer.city}</span>
-                      </div>
-                    </td>
-                    <td
-                      style={{
-                        padding: "16px 20px",
-                        verticalAlign: "middle",
-                        color: "#000000",
-                        fontWeight: 700,
-                        fontSize: "14px",
-                      }}
-                    >
-                      {customer.orders}
-                    </td>
-                    <td
-                      style={{
-                        padding: "16px 20px",
-                        verticalAlign: "middle",
-                        color: "#000000",
-                        fontWeight: 700,
-                        fontSize: "14px",
-                      }}
-                    >
-                      {customer.spent}
-                    </td>
-                    <td style={{ padding: "16px 20px", verticalAlign: "middle" }}>
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(customer.id)}
-                        style={{
-                          border: "none",
-                          background: "transparent",
-                          color: "#000000",
-                          cursor: "pointer",
-                          padding: "8px",
-                          display: "flex",
-                          alignItems: "center",
-                          borderRadius: "6px",
-                          transition: "all 0.2s ease",
-                        }}
-                        onMouseEnter={(e) => {
-                          e.target.style.background = "#f5f5f5";
-                        }}
-                        onMouseLeave={(e) => {
-                          e.target.style.background = "transparent";
-                        }}
-                      >
-                        <HiOutlineTrash size={18} />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+            <button type="button" onClick={() => setShowModal(true)} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "8px", borderRadius: "16px", background: "#f5f5f5", color: "#000000", padding: "12px 22px", fontSize: "16px", fontWeight: 600, border: "1px solid #7f7f7f", cursor: "pointer", transition: "all 0.2s ease" }} onMouseEnter={(e) => { e.currentTarget.style.background = "#000000"; e.currentTarget.style.color = "#ffffff"; }} onMouseLeave={(e) => { e.currentTarget.style.background = "#f5f5f5"; e.currentTarget.style.color = "#000000"; }}>
+              <HiOutlinePlus size={18} color="inherit" />
+              Add Customer
+            </button>
+          </AdminToolbar>
+        </>
+      )}
+    >
+      <div style={{ marginTop: "24px", color: "#7f7f7f", fontSize: "14px", fontWeight: 500 }}>
+        Total: {filteredCustomers.length}
       </div>
 
-      <CustomerForm 
-        open={showModal} 
-        onClose={() => setShowModal(false)} 
-        onSuccess={() => {
-          // Refresh customers list after creating a new customer
-          setLoading(true);
-          const fetchCustomers = async () => {
-            try {
-              const q = query(collection(db, "users"), where("role", "==", "USER"));
-              const querySnapshot = await getDocs(q);
-              
-              const customersData = querySnapshot.docs.map((doc) => {
-                const data = doc.data();
-                return {
-                  id: doc.id,
-                  name: `${data.firstName || ""} ${data.lastName || ""}`.trim(),
-                  email: data.email || "",
-                  phone: data.phone || data.contactNumber || "",
-                  address: data.address || "",
-                  city: data.city || "",
-                  orders: 0,
-                  spent: "₹0",
-                };
-              });
-              
-              setCustomers(customersData);
-            } catch (error) {
-              // Error fetching customers
-            } finally {
-              setLoading(false);
-            }
-          };
-          fetchCustomers();
+      {loading ? (
+        <LoadingState message="Loading customers..." />
+      ) : filteredCustomers.length === 0 ? (
+        <EmptyState title="No customers found" description="Try a different search term or add a customer manually." icon={HiOutlineUsers} />
+      ) : (
+        <AdminTable headers={["CUSTOMER", "CONTACT", "ADDRESS", "ORDERS", "SPENT", "ACTIONS"]} containerStyle={{ borderRadius: "16px", border: "1px solid #7f7f7f", marginTop: "24px" }} theadStyle={{ background: "#f5f5f5", color: "#000000", textAlign: "left", fontSize: "14px", fontWeight: 700, letterSpacing: "0.1em", borderBottom: "1px solid #7f7f7f" }}>
+          {filteredCustomers.map((customer) => (
+            <tr key={customer.id} style={{ borderBottom: "1px solid #f3f4f6" }}>
+              <td style={{ padding: "16px 20px" }}>
+                <div style={{ fontWeight: 600 }}>{customer.name || "Unnamed customer"}</div>
+                <div style={{ color: "#6b7280", fontSize: "13px", marginTop: "4px" }}>{customer.email}</div>
+              </td>
+              <td style={{ padding: "16px 20px" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                  <HiOutlineEnvelope size={14} />
+                  <span>{customer.email}</span>
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "6px" }}>
+                  <HiOutlinePhone size={14} />
+                  <span>{customer.phone}</span>
+                </div>
+              </td>
+              <td style={{ padding: "16px 20px" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                  <HiOutlineMapPin size={14} />
+                  <span>{customer.address || "—"}</span>
+                </div>
+                <div style={{ color: "#6b7280", fontSize: "13px", marginTop: "4px" }}>{customer.city || "—"}</div>
+              </td>
+              <td style={{ padding: "16px 20px" }}>{customer.orders}</td>
+              <td style={{ padding: "16px 20px" }}>{customer.spent}</td>
+              <td style={{ padding: "16px 20px" }}>
+                <button type="button" onClick={() => requestDelete(customer.id)} style={{ border: "none", background: "transparent", color: "#b91c1c", cursor: "pointer" }}>
+                  <HiOutlineTrash size={18} />
+                </button>
+              </td>
+            </tr>
+          ))}
+        </AdminTable>
+      )}
+
+      {showModal && (
+        <CustomerForm
+          open={showModal}
+          onClose={() => setShowModal(false)}
+          onSuccess={fetchCustomers}
+        />
+      )}
+
+      <DeleteDialog
+        isOpen={deleteDialogOpen}
+        title="Delete customer"
+        message="This will remove the selected customer from the admin list."
+        confirmLabel="Delete"
+        onConfirm={confirmDelete}
+        onCancel={() => {
+          setDeleteDialogOpen(false);
+          setPendingDeleteId(null);
         }}
       />
-    </div>
+    </AdminPage>
   );
 }
 

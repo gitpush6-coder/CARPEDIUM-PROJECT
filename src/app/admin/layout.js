@@ -1,103 +1,163 @@
 "use client";
 
-import { usePathname } from "next/navigation";
-import Sidebar from "@/components/admin/Sidebar";
-import AdminGuard from "@/components/admin/AdminGuard";
+import { useEffect, useState } from "react";
+import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
+import { onAuthStateChanged } from "firebase/auth";
+import { doc, getDoc } from "firebase/firestore";
+import Sidebar from "@/components/admin/layout/Sidebar";
+import { adminAuth } from "@/lib/firebase";
+import { db } from "@/lib/firebase";
 import { useViewportFlags } from "@/lib/useViewportFlags";
-import { AuthProvider } from "@/context/AuthContext";
-import { CartProvider } from "@/context/CartContext";
-import { WishlistProvider } from "@/context/WishlistContext";
+import { HiOutlineArrowRight } from "react-icons/hi2";
 
 export default function AdminLayout({ children }) {
+  const router = useRouter();
   const pathname = usePathname();
   const { isMax900 } = useViewportFlags();
+  const [isAuthorized, setIsAuthorized] = useState(false);
+  const [isChecking, setIsChecking] = useState(true);
 
-  // Login page doesn't need the admin layout wrapper
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(adminAuth, async (firebaseUser) => {
+      if (pathname === "/admin/login") {
+        setIsChecking(false);
+        setIsAuthorized(true);
+        return;
+      }
+
+      if (!firebaseUser) {
+        router.replace("/admin/login");
+        return;
+      }
+
+      try {
+        const userDoc = await getDoc(doc(db, "users", firebaseUser.uid));
+        const userData = userDoc.exists() ? userDoc.data() : {};
+
+        if (userData.role !== "ADMIN") {
+          router.replace("/admin/login");
+          return;
+        }
+
+        setIsAuthorized(true);
+      } catch (error) {
+        router.replace("/admin/login");
+      } finally {
+        setIsChecking(false);
+      }
+    });
+
+    return () => unsubscribe();
+  }, [router, pathname]);
+
   if (pathname === "/admin/login") {
-    return <>{children}</>;
+    return children;
+  }
+
+  if (isChecking) {
+    return (
+      <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", fontFamily: "Times New Roman, serif" }}>
+        <div style={{ textAlign: "center" }}>
+          <div
+            style={{
+              width: "40px",
+              height: "40px",
+              border: "3px solid #e5e5e5",
+              borderTop: "3px solid #000000",
+              borderRadius: "50%",
+              animation: "admin-spin 0.8s linear infinite",
+              margin: "0 auto 16px",
+            }}
+          />
+          <p style={{ color: "#666666" }}>Verifying access...</p>
+        </div>
+        <style>{`@keyframes admin-spin { to { transform: rotate(360deg); } }`}</style>
+      </main>
+    );
+  }
+
+  if (!isAuthorized) {
+    return (
+      <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", fontFamily: "Times New Roman, serif" }}>
+        <div style={{ textAlign: "center" }}>
+          <p>Redirecting to login...</p>
+        </div>
+      </main>
+    );
   }
 
   return (
-    <AuthProvider>
-      <CartProvider>
-        <WishlistProvider>
-          <AdminGuard>
-            <div
-              style={{
-                display: isMax900 ? "block" : "flex",
-                minHeight: "100vh",
-                background: "#ffffff",
-              }}
-            >
-              {/* Sidebar */}
-              <Sidebar />
+    <div style={{ display: "flex", height: "100vh", fontFamily: "Times New Roman, serif", overflow: "hidden" }}>
+      {/* Sidebar — width determined by content, never scrolls as a whole */}
+      <aside
+        style={{
+          flexShrink: 0,
+          background: "#ffffff",
+          borderRight: "1px solid #e5e5e5",
+          overflowY: "auto",
+        }}
+      >
+        <Sidebar />
+      </aside>
 
-              {/* Main Content Area */}
-              <main
-                style={{
-                  flex: 1,
-                  height: isMax900 ? "auto" : "100vh",
-                  minHeight: isMax900 ? "100dvh" : undefined,
-                  display: "flex",
-                  flexDirection: "column",
-                  overflow: isMax900 ? "visible" : "hidden",
-                }}
-              >
-                {/* Common Header */}
-                <div
-                  style={{
-                    position: isMax900 ? "static" : undefined,
-                    height: "72px",
-                    borderBottom: "1px solid #cccccc",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "flex-end",
-                    padding: "0 24px",
-                    flexShrink: 0,
-                    background: "#ffffff",
-                  }}
-                >
-                  <Link
-                    href="/"
-                    style={{
-                      padding: "6px 20px",
-                      borderRadius: "10px",
-                      border: "1px solid #cccccc",
-                      color: "#000000",
-                      textDecoration: "none",
-                      fontSize: "14px",
-                      fontWeight: "500",
-                      fontFamily: "Times New Roman, serif",
-                      transition: "all 0.2s ease",
-                    }}
-                    onMouseEnter={(e) => {
-                      e.target.style.borderColor = "#000000";
-                      e.target.style.background = "#f5f5f5";
-                    }}
-                    onMouseLeave={(e) => {
-                      e.target.style.borderColor = "#cccccc";
-                      e.target.style.background = "transparent";
-                    }}
-                  >
-                    View Site →
-                  </Link>
-                </div>
+      {/* Right area — fills remaining space */}
+      <div
+        style={{
+          flex: 1,
+          display: "flex",
+          flexDirection: "column",
+          minWidth: 0,
+          overflow: "hidden",
+        }}
+      >
+        {/* Header — height determined by content, sticks to top */}
+        <header
+          style={{
+            flexShrink: 0,
+            height: "72px",
+            background: "#ffffff",
+            borderBottom: "1px solid #e5e5e5",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "flex-end",
+            padding: "24px 24px",
+            boxSizing: "border-box",
+          }}
+        >
+          <Link
+            href="/"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "8px",
+              color: "#000000",
+              textDecoration: "none",
+              fontSize: "13px",
+              fontWeight: "500",
+              padding: "8px 14px",
+              borderRadius: "6px",
+              border: "1px solid #e5e5e5",
+              background: "#ffffff",
+              cursor: "pointer",
+            }}
+          >
+            View site
+            <HiOutlineArrowRight style={{ fontSize: "15px" }} />
+          </Link>
+        </header>
 
-                {/* Contents */}
-                <div
-                  style={{
-                    flex: 1,
-                    overflowY: "auto",
-                  }}
-                >
-                  {children}
-                </div>
-              </main>
-            </div>
-          </AdminGuard>
-        </WishlistProvider>
-      </CartProvider>
-    </AuthProvider>
+        {/* Page body — only this scrolls */}
+        <main
+          style={{
+            flex: 1,
+            overflowY: "auto",
+            background: "#ffffff",
+          }}
+        >
+          {children}
+        </main>
+      </div>
+    </div>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useContext } from "react";
-import { CartContext } from "@/context/CartContext";
+import CartContext from "@/context/CartContext";
 
 export function useCart() {
   const context = useContext(CartContext);
@@ -10,3 +10,5 @@ export function useCart() {
   }
   return context;
 }
+
+export default useCart;

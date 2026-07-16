@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import {
   HiOutlineMagnifyingGlass,
   HiOutlinePlus,
@@ -21,45 +21,79 @@ import {
   serverTimestamp,
   getDocs,
 } from "firebase/firestore";
+import AdminPage from "@/components/admin/common/AdminPage";
+import AdminToolbar from "@/components/admin/common/AdminToolbar";
+import AdminSearch from "@/components/admin/common/AdminSearch";
+import EmptyState from "@/components/admin/common/EmptyState";
+import LoadingState from "@/components/admin/common/LoadingState";
+import AdminBreadcrumb from "@/components/admin/common/AdminBreadcrumb";
+import DeleteDialog from "@/components/admin/common/DeleteDialog";
 
 export default function CategoriesPage() {
   const [showModal, setShowModal] = useState(false);
   const [categoryItems, setCategoryItems] = useState([]);
   const [editingCategory, setEditingCategory] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
-  
-  const filteredCategories = categoryItems.filter((category) =>
-    category.name.toLowerCase().includes(searchTerm.toLowerCase())
-  );
-  
-  const deleteCategory = async (category) => {
-    const confirmed = window.confirm(
-      `Are you sure you want to delete "${category.name}"? This action cannot be undone.`
-    );
-    
-    if (confirmed) {
-      try {
-        await deleteDoc(doc(db, "categories", category.id));
-        await loadCategories();
-      } catch (error) {
-        console.error("Error deleting category:", error);
-        alert("Failed to delete category.");
-      }
+  const [loading, setLoading] = useState(true);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [pendingDeleteId, setPendingDeleteId] = useState(null);
+  const [pendingDeleteName, setPendingDeleteName] = useState("");
+
+  const filteredCategories = useMemo(() => {
+    const term = searchTerm.trim().toLowerCase();
+    if (!term) return categoryItems;
+
+    return categoryItems.filter((category) => {
+      const haystack = [
+        category.name,
+        category.slug,
+        category.description,
+        ...(category.subcategories || []).map((sub) => sub.name),
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+
+      return haystack.includes(term);
+    });
+  }, [categoryItems, searchTerm]);
+
+  const requestDeleteCategory = (category) => {
+    setPendingDeleteId(category.id);
+    setPendingDeleteName(category.name);
+    setDeleteDialogOpen(true);
+  };
+
+  const confirmDeleteCategory = async () => {
+    if (!pendingDeleteId) return;
+
+    try {
+      await deleteDoc(doc(db, "categories", pendingDeleteId));
+      await loadCategories();
+    } catch (error) {
+      console.error("Error deleting category:", error);
+      alert("Failed to delete category.");
+    } finally {
+      setPendingDeleteId(null);
+      setPendingDeleteName("");
+      setDeleteDialogOpen(false);
     }
   };
-  
+
   const loadCategories = async () => {
     try {
       const snapshot = await getDocs(collection(db, "categories"));
 
-      const data = snapshot.docs.map((doc) => ({
-        id: doc.id,
-        ...doc.data(),
+      const data = snapshot.docs.map((docItem) => ({
+        id: docItem.id,
+        ...docItem.data(),
       }));
 
       setCategoryItems(data);
     } catch (error) {
       console.error("Failed to load categories:", error);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -68,228 +102,68 @@ export default function CategoriesPage() {
   }, []);
 
   return (
-    <div
-      style={{
-        minHeight: "100vh",
-        padding: "32px",
-        background: "#ffffff",
-        color: "#333333",
-        fontFamily: "Times New Roman, serif",
-      }}
-    >
-      <div style={{ marginBottom: "24px" }}>
-        <h1
-          style={{
-            fontSize: "32px",
-            fontWeight: 600,
-            letterSpacing: "-1px",
-            margin: "0 0 8px 0",
-            lineHeight: "1.2",
-            color: "#000000",
-            fontFamily: "Times New Roman, serif",
-          }}
-        >
-          Categories
-        </h1>
-        <p
-          style={{
-            color: "#9ca3af",
-            fontSize: "16px",
-            margin: "0",
-            fontWeight: 400,
-            lineHeight: "1.5",
-          }}
-        >
-          Organize products by collection - Men, Women, Couple & more.
-        </p>
-      </div>
-
-      <div
-        style={{
+    <>
+      <AdminPage
+        title="Categories"
+        description="Organize products by collection - Men, Women, Couple & more."
+        bodyStyle={{
           background: "#ffffff",
           border: "1px solid #000000",
           borderRadius: "16px",
           padding: "24px",
           marginTop: "32px",
         }}
+        actions={(
+          <>
+            <AdminBreadcrumb items={[{ label: "Admin", href: "/admin/dashboard" }, { label: "Categories" }]} />
+            <AdminToolbar style={{ gap: "24px", justifyContent: "space-between", marginTop: "8px" }}>
+              <AdminSearch
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Search categories..."
+                containerStyle={{ maxWidth: "100%" }}
+              />
+
+              <button
+                type="button"
+                onClick={() => setShowModal(true)}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: "8px",
+                  borderRadius: "16px",
+                  background: "#f5f5f5",
+                  color: "#000000",
+                  padding: "12px 22px",
+                  fontSize: "16px",
+                  fontWeight: 600,
+                  border: "1px solid #7f7f7f",
+                  cursor: "pointer",
+                  transition: "all 0.2s ease",
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.background = "#000000";
+                  e.currentTarget.style.color = "#ffffff";
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.background = "#f5f5f5";
+                  e.currentTarget.style.color = "#000000";
+                }}
+              >
+                <HiOutlinePlus size={18} color="inherit" />
+                Add Category
+              </button>
+            </AdminToolbar>
+          </>
+        )}
       >
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: "24px",
-          }}
-        >
-          <div
-            style={{
-              position: "relative",
-              minWidth: 0,
-              flex: 1,
-              width: "100%",
-            }}
-          >
-            <div
-              style={{
-                position: "absolute",
-                top: 0,
-                bottom: 0,
-                left: "16px",
-                display: "flex",
-                alignItems: "center",
-                color: "#7f7f7f",
-              }}
-            >
-              <HiOutlineMagnifyingGlass size={18} color="#000000" />
-            </div>
-
-            <input
-              type="search"
-              placeholder="Search categories..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              style={{
-                width: "100%",
-                borderRadius: "16px",
-                border: "1px solid #7f7f7f",
-                background: "#ffffff",
-                color: "#000000",
-                padding: "12px 16px 12px 44px",
-                fontSize: "16px",
-                outline: "none",
-                minHeight: "48px",
-                fontFamily: "Times New Roman, serif",
-              }}
-            />
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setShowModal(true)}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: "8px",
-              borderRadius: "16px",
-              background: "#f5f5f5",
-              color: "#000000",
-              padding: "12px 22px",
-              fontSize: "16px",
-              fontWeight: 600,
-              border: "1px solid #7f7f7f",
-              cursor: "pointer",
-              transition: "all 0.2s ease",
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.background = "#000000";
-              e.currentTarget.style.color = "#ffffff";
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.background = "#f5f5f5";
-              e.currentTarget.style.color = "#000000";
-            }}
-          >
-            <HiOutlinePlus size={18} color="inherit" />
-            Add Category
-          </button>
-        </div>
-
-        {categoryItems.length === 0 ? (
-          <div
-            style={{
-              marginTop: "32px",
-              padding: "50px 0",
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              justifyContent: "center",
-              textAlign: "center",
-            }}
-          >
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                color: "#000000",
-                marginBottom: "16px",
-              }}
-            >
-              <HiOutlineRectangleStack size={48} />
-            </div>
-            <h2
-              style={{
-                fontSize: "28px",
-                fontWeight: 600,
-                margin: "0 0 12px 0",
-                color: "#000000",
-                fontFamily: "Times New Roman, serif",
-              }}
-            >
-              No categories yet
-            </h2>
-            <p
-              style={{
-                margin: 0,
-                color: "#7f7f7f",
-                fontSize: "15px",
-                lineHeight: 1.8,
-                fontFamily: "Times New Roman, serif",
-                textAlign: "center",
-              }}
-            >
-              Add a category — e.g. T-Shirts, Jeans, Caps, Shoes.
-            </p>
-          </div>
+        {loading ? (
+          <LoadingState message="Loading categories..." />
+        ) : categoryItems.length === 0 ? (
+          <EmptyState title="No categories yet" description="Add a category — e.g. T-Shirts, Jeans, Caps, Shoes." icon={HiOutlineRectangleStack} />
         ) : filteredCategories.length === 0 ? (
-          <div
-            style={{
-              marginTop: "32px",
-              padding: "50px 0",
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              justifyContent: "center",
-              textAlign: "center",
-            }}
-          >
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                color: "#000000",
-                marginBottom: "16px",
-              }}
-            >
-              <HiOutlineMagnifyingGlass size={48} />
-            </div>
-            <h2
-              style={{
-                fontSize: "28px",
-                fontWeight: 600,
-                margin: "0 0 12px 0",
-                color: "#000000",
-                fontFamily: "Times New Roman, serif",
-              }}
-            >
-              No categories found
-            </h2>
-            <p
-              style={{
-                margin: 0,
-                color: "#7f7f7f",
-                fontSize: "15px",
-                lineHeight: 1.8,
-                fontFamily: "Times New Roman, serif",
-                textAlign: "center",
-              }}
-            >
-              No categories match your search.
-            </p>
-          </div>
+          <EmptyState title="No categories found" description="No categories match your search." icon={HiOutlineMagnifyingGlass} />
         ) : (
           <div
             style={{
@@ -314,7 +188,6 @@ export default function CategoriesPage() {
                   minHeight: "96px",
                 }}
               >
-                {/* Details */}
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div
                     style={{
@@ -353,7 +226,6 @@ export default function CategoriesPage() {
                         </div>
                       </div>
 
-                      {/* Actions */}
                       <div
                         style={{
                           display: "flex",
@@ -385,7 +257,7 @@ export default function CategoriesPage() {
 
                         <button
                           type="button"
-                          onClick={() => deleteCategory(item)}
+                          onClick={() => requestDeleteCategory(item)}
                           style={{
                             border: "none",
                             background: "#f5f5f5",
@@ -428,7 +300,20 @@ export default function CategoriesPage() {
             ))}
           </div>
         )}
-      </div>
+      </AdminPage>
+
+      <DeleteDialog
+        isOpen={deleteDialogOpen}
+        title={`Delete "${pendingDeleteName}"?`}
+        message="This will permanently remove the selected category from the catalog."
+        confirmLabel="Delete"
+        onConfirm={confirmDeleteCategory}
+        onCancel={() => {
+          setDeleteDialogOpen(false);
+          setPendingDeleteId(null);
+          setPendingDeleteName("");
+        }}
+      />
 
       {showModal && (
         <CategoryForm
@@ -442,7 +327,7 @@ export default function CategoriesPage() {
           editingCategory={editingCategory}
         />
       )}
-    </div>
+    </>
   );
 }
 

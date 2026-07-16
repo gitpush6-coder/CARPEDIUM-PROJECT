@@ -37,6 +37,7 @@ export const ROUTES = {
   adminAddProduct: "/admin/products/add",
   adminEditProduct: "/admin/products/edit",
   adminCategories: "/admin/categories",
+  adminBrands: "/admin/brands",
   adminAddCategory: "/admin/categories/add",
   adminEditCategory: "/admin/categories/edit",
   adminOrders: "/admin/orders",

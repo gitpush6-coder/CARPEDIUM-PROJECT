@@ -24,3 +24,15 @@ if (getApps().length > 0) {
 
 export const adminAuth = adminApp ? getAuth(adminApp) : null;
 export const adminDb = adminApp ? getFirestore(adminApp) : null;
+
+export async function verifyIdToken(idToken) {
+  if (!adminAuth) throw new Error("Firebase Admin is not initialized");
+  return adminAuth.verifyIdToken(idToken);
+}
+
+export async function deleteUser(idToken) {
+  if (!adminAuth) throw new Error("Firebase Admin is not initialized");
+  const decoded = await adminAuth.verifyIdToken(idToken);
+  await adminAuth.deleteUser(decoded.uid);
+  return decoded;
+}
