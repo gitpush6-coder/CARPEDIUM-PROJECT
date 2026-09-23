@@ -7,6 +7,9 @@ import { HiOutlineChevronRight } from "react-icons/hi2";
 import { collection, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useViewportFlags } from "@/lib/useViewportFlags";
+import SiteShell from "../layout/SiteShell";
+import colors from "@/theme/colors";
+import spacing from "@/theme/spacing";
 
 const normalize = (value) => String(value || "").trim().toLowerCase();
 
@@ -133,16 +136,22 @@ function NewArrivals() {
   );
 
   return (
-    <section>
-      <div>
-        <div style={{ height: "40px" }} />
-
+    <section
+      style={{
+        width: "100%",
+        paddingTop: spacing.lg,
+        paddingBottom: spacing.lg,
+        background: colors.background,
+      }}
+    >
+      <SiteShell>
         <div
           style={{
             height: "50px",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
+            paddingBottom: spacing.md,
             gap: "12px",
           }}
         >
@@ -362,7 +371,7 @@ function NewArrivals() {
             })}
           </div>
         )}
-      </div>
+      </SiteShell>
     </section>
   );
 }

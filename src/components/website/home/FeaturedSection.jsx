@@ -6,9 +6,11 @@ import Link from "next/link";
 import { collection, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useViewportFlags } from "@/lib/useViewportFlags";
+import SiteShell from "../layout/SiteShell";
 import colors from "@/theme/colors";
 import radius from "@/theme/radius";
 import shadows from "@/theme/shadows";
+import spacing from "@/theme/spacing";
 import typography from "@/theme/typography";
 
 const categorySlugs = ["t-shirts", "oversized-t-shirts", "custom-printing"];
@@ -54,28 +56,31 @@ export default function FeaturedSection() {
   }, [categories]);
 
   return (
-    <section>
-      <div style={{ height: "40px" }} />
-
-      <div style={{ borderTop: `1px solid ${colors.borderSoft}` }} />
-
-      <div style={{ height: "30px" }} />
-
-      <div
-        style={{
-          height: "50px",
-          fontSize: "16px",
-          fontFamily: typography.fontFamily,
-          fontWeight: typography.fontWeightSemibold,
-          textTransform: "uppercase",
-          letterSpacing: "0.5px",
-          color: colors.text,
-          display: "flex",
-          alignItems: "center",
-        }}
-      >
-        Featured Categories
-      </div>
+    <section
+      style={{
+        width: "100%",
+        paddingTop: spacing.lg,
+        paddingBottom: spacing.lg,
+        background: colors.background,
+      }}
+    >
+      <SiteShell>
+        <div
+          style={{
+            height: "50px",
+            fontSize: "16px",
+            fontFamily: typography.fontFamily,
+            fontWeight: typography.fontWeightSemibold,
+            textTransform: "uppercase",
+            letterSpacing: "0.5px",
+            color: colors.text,
+            display: "flex",
+            alignItems: "center",
+            paddingBottom: spacing.md,
+          }}
+        >
+          Featured Categories
+        </div>
 
       {loading ? (
         <div
@@ -208,9 +213,8 @@ export default function FeaturedSection() {
         </div>
       )}
 
-      <div style={{ height: "40px" }} />
-
-      <div style={{ borderTop: "1px solid #d7d7d7" }} />
+        <div style={{ paddingTop: spacing.xl, borderTop: `1px solid ${colors.borderSoft}` }} />
+      </SiteShell>
     </section>
   );
 }

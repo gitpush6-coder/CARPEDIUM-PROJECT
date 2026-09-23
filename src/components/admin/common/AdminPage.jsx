@@ -2,31 +2,19 @@ import colors from "@/theme/colors";
 import spacing from "@/theme/spacing";
 import typography from "@/theme/typography";
 
-export default function AdminPage({
-  title,
-  description,
-  actions,
-  children,
-  pageStyle = {},
-  headerStyle = {},
-  titleStyle = {},
-  descriptionStyle = {},
-  bodyStyle = {},
-  contentStyle = {},
-}) {
+export default function AdminPage({ title, description, actions, children }) {
   return (
     <main
       style={{
         minHeight: "100vh",
         padding: spacing.xl,
         background: colors.background,
-        color: colors.border,
+        color: colors.text,
         fontFamily: typography.fontFamily,
-        ...pageStyle,
       }}
     >
-      {(title || description) && (
-        <div style={{ marginBottom: spacing.lg, ...headerStyle }}>
+      {(title || description || actions) && (
+        <div style={{ marginBottom: "24px", color: "#333333", fontFamily: "Times New Roman, serif" }}>
           {title && (
             <h1
               style={{
@@ -37,7 +25,6 @@ export default function AdminPage({
                 lineHeight: "1.2",
                 color: colors.text,
                 fontFamily: typography.fontFamily,
-                ...titleStyle,
               }}
             >
               {title}
@@ -51,18 +38,26 @@ export default function AdminPage({
                 margin: "0",
                 fontWeight: typography.fontWeightRegular,
                 lineHeight: typography.lineHeight,
-                ...descriptionStyle,
               }}
             >
               {description}
             </p>
           )}
+          {actions && <div style={{ marginTop: "24px" }}>{actions}</div>}
         </div>
       )}
 
-      {actions && <div style={{ marginBottom: spacing.lg, ...contentStyle }}>{actions}</div>}
-
-      <div style={{ ...bodyStyle }}>{children}</div>
+      <div
+        style={{
+          background: "#ffffff",
+          border: "1px solid #000000",
+          borderRadius: "16px",
+          padding: "24px",
+          boxSizing: "border-box",
+        }}
+      >
+        {children}
+      </div>
     </main>
   );
 }

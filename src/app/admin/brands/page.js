@@ -2,29 +2,21 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { addDoc, collection, deleteDoc, doc, onSnapshot, orderBy, query, serverTimestamp, updateDoc } from "firebase/firestore";
-import { HiOutlineBuildingStorefront, HiOutlinePlus, HiOutlineTrash } from "react-icons/hi2";
+import { HiOutlineBuildingStorefront, HiOutlineTrash } from "react-icons/hi2";
 import { db } from "@/lib/firebase";
 import AdminPage from "@/components/admin/common/AdminPage";
-import AdminToolbar from "@/components/admin/common/AdminToolbar";
 import AdminSearch from "@/components/admin/common/AdminSearch";
+import AdminPrimaryButton from "@/components/admin/common/AdminPrimaryButton";
+import AdminFormModal from "@/components/admin/form/AdminFormModal";
 import AdminTable from "@/components/admin/common/AdminTable";
 import EmptyState from "@/components/admin/common/EmptyState";
 import AdminBreadcrumb from "@/components/admin/common/AdminBreadcrumb";
 import LoadingState from "@/components/admin/common/LoadingState";
 import DeleteDialog from "@/components/admin/common/DeleteDialog";
+import FormRow from "@/components/admin/form/FormRow";
+import FieldColumn from "@/components/admin/form/FieldColumn";
 
 const emptyBrand = { name: "", slug: "", description: "", active: true };
-
-const inputStyle = {
-  width: "100%",
-  minHeight: "40px",
-  border: "1px solid #7f7f7f",
-  borderRadius: "10px",
-  padding: "8px 12px",
-  background: "#ffffff",
-  color: "#111111",
-  fontFamily: "Times New Roman, serif",
-};
 
 const slugify = (value) =>
   String(value || "")
@@ -36,6 +28,7 @@ const slugify = (value) =>
 export default function BrandsPage() {
   const [brands, setBrands] = useState([]);
   const [form, setForm] = useState(emptyBrand);
+  const [showModal, setShowModal] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -77,6 +70,7 @@ export default function BrandsPage() {
         updatedAt: serverTimestamp(),
       });
       setForm(emptyBrand);
+      setShowModal(false);
     } catch (error) {
       alert(error.message || "Unable to save brand.");
     } finally {
@@ -114,25 +108,52 @@ export default function BrandsPage() {
     <AdminPage
       title="Brands"
       description="Manage brand labels used for catalog filtering and product cards."
-      bodyStyle={{ background: "#ffffff", border: "1px solid #000000", borderRadius: "16px", padding: "24px", marginTop: "32px" }}
       actions={(
-        <>
-          <AdminBreadcrumb items={[{ label: "Admin", href: "/admin/dashboard" }, { label: "Brands" }]} />
-          <AdminToolbar style={{ gap: "16px", justifyContent: "space-between", marginTop: "8px" }}>
-            <AdminSearch value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Search brands..." containerStyle={{ maxWidth: "360px" }} />
-            <button type="submit" form="brand-form" disabled={saving} style={{ height: "44px", padding: "0 18px", border: "1px solid #111111", borderRadius: "10px", background: "#111111", color: "#ffffff", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "8px" }}>
-              <HiOutlinePlus size={18} />
-              {saving ? "Saving..." : "Add Brand"}
-            </button>
-          </AdminToolbar>
-        </>
+        <AdminBreadcrumb items={[{ label: "Admin", href: "/admin/dashboard" }, { label: "Brands" }]} />
       )}
     >
-      <form id="brand-form" onSubmit={saveBrand} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "14px", marginBottom: "24px" }}>
-        <input placeholder="Brand name" value={form.name} onChange={(event) => setForm((prev) => ({ ...prev, name: event.target.value, slug: slugify(event.target.value) }))} style={inputStyle} required />
-        <input placeholder="brand-slug" value={form.slug} onChange={(event) => setForm((prev) => ({ ...prev, slug: event.target.value }))} style={inputStyle} />
-        <input placeholder="Description" value={form.description} onChange={(event) => setForm((prev) => ({ ...prev, description: event.target.value }))} style={inputStyle} />
-      </form>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "16px", width: "100%", marginTop: "8px" }}>
+        <AdminSearch value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Search brands..." />
+        <AdminPrimaryButton type="button" onClick={() => setShowModal(true)}>
+          Add Brand
+        </AdminPrimaryButton>
+      </div>
+
+      <AdminFormModal
+        isOpen={showModal}
+        title="Add brand"
+        submitButtonText={saving ? "Saving..." : "Add Brand"}
+        loading={saving}
+        onSubmit={saveBrand}
+        onClose={() => setShowModal(false)}
+      >
+        <form id="brand-form" onSubmit={saveBrand}>
+          <FormRow>
+            <FieldColumn
+              label="Brand name"
+              name="name"
+              value={form.name}
+              placeholder="Brand name"
+              onChange={(event) => setForm((prev) => ({ ...prev, name: event.target.value, slug: slugify(event.target.value) }))}
+              required
+            />
+            <FieldColumn
+              label="Brand slug"
+              name="slug"
+              value={form.slug}
+              placeholder="brand-slug"
+              onChange={(event) => setForm((prev) => ({ ...prev, slug: event.target.value }))}
+            />
+            <FieldColumn
+              label="Description"
+              name="description"
+              value={form.description}
+              placeholder="Description"
+              onChange={(event) => setForm((prev) => ({ ...prev, description: event.target.value }))}
+            />
+          </FormRow>
+        </form>
+      </AdminFormModal>
 
       {loading ? (
         <LoadingState message="Loading brands..." />

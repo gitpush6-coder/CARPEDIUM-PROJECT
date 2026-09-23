@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { collection, onSnapshot, orderBy, query } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import SiteShell from "../layout/SiteShell";
 import colors from "@/theme/colors";
 import radius from "@/theme/radius";
 import shadows from "@/theme/shadows";
@@ -46,20 +47,23 @@ export default function HomeBanner({ page = "home" }) {
       style={{
         width: "100%",
         display: "flex",
-        justifyContent: "center",
-        padding: `0 0 ${spacing.xl}`,
+        flexDirection: "column",
+        minHeight: page === "products" ? "auto" : undefined,
+        paddingTop: spacing.lg,
+        paddingBottom: spacing.lg,
+        background: colors.background,
       }}
     >
-      <div
-        style={{
-          width: "calc(100% - 32px)",
-          maxWidth: "1720px",
-          display: "grid",
-          gap: spacing.md,
-          gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
-        }}
-      >
-        {filteredBanners.map((banner, index) => {
+      <SiteShell>
+        <div
+          style={{
+            width: "100%",
+            display: "grid",
+            gap: spacing.md,
+            gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+          }}
+        >
+          {filteredBanners.map((banner, index) => {
           const bannerImage = banner.imageUrl || banner.image || banner.url || banner.coverImage || "";
           const href = banner.linkUrl && banner.linkUrl !== "" ? banner.linkUrl : "/products";
 
@@ -107,7 +111,8 @@ export default function HomeBanner({ page = "home" }) {
             </Link>
           );
         })}
-      </div>
+        </div>
+      </SiteShell>
     </section>
   );
 }

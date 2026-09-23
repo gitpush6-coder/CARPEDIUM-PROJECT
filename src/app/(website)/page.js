@@ -1,9 +1,6 @@
 import dynamic from "next/dynamic";
 import Hero from "../../components/website/home/Hero";
 import HomeBanner from "../../components/website/home/HomeBanner";
-import SiteShell from "../../components/website/layout/SiteShell";
-import colors from "@/theme/colors";
-import spacing from "@/theme/spacing";
 import { APP_CONFIG } from "@/constants/appConfig";
 
 export const metadata = {
@@ -25,7 +22,7 @@ export const metadata = {
 };
 
 const ExploreProducts = dynamic(() => import("../../components/website/home/ExploreProducts"), {
-  loading: () => <div style={{ height: 240, width: "100%" }} />,
+  loading: () => <div style={{ height: 40, width: "100%" }} />,
 });
 
 const FeaturedSection = dynamic(() => import("../../components/website/home/FeaturedSection"), {
@@ -46,7 +43,7 @@ const CustomerReviews = dynamic(() => import("../../components/website/home/Cust
 
 export default function Home() {
   return (
-    <div style={{ background: colors.background }}>
+    <>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
@@ -61,43 +58,13 @@ export default function Home() {
           }),
         }}
       />
-      <div style={{ width: "100%", display: "flex", justifyContent: "center", paddingBottom: spacing.xl }}>
-        <HomeBanner page="home" />
-      </div>
-
+      <HomeBanner page="home" />
       <Hero />
-
-      <div style={{ width: "100%", display: "flex", justifyContent: "center", paddingTop: spacing.xxl }}>
-        <SiteShell>
-          <ExploreProducts />
-        </SiteShell>
-      </div>
-
-      <div style={{ width: "100%", display: "flex", justifyContent: "center", paddingTop: spacing.xl }}>
-        <SiteShell>
-          <FeaturedSection />
-        </SiteShell>
-      </div>
-
-      <div style={{ width: "100%", display: "flex", justifyContent: "center", paddingTop: spacing.xl }}>
-        <SiteShell>
-          <BestSellers />
-        </SiteShell>
-      </div>
-
-      <div style={{ width: "100%", display: "flex", justifyContent: "center", paddingTop: spacing.xl }}>
-        <SiteShell>
-          <NewArrivals />
-        </SiteShell>
-      </div>
-
-      <div style={{ width: "100%", display: "flex", justifyContent: "center", paddingTop: spacing.xl }}>
-        <SiteShell>
-          <CustomerReviews />
-        </SiteShell>
-      </div>
-
-      {/* <ChatWidget /> */}
-    </div>
+      <ExploreProducts />
+      <FeaturedSection />
+      <BestSellers />
+      <NewArrivals />
+      <CustomerReviews />
+    </>
   );
 }

@@ -20,14 +20,14 @@ export default function AdminPagination({
         disabled={currentPage <= 1}
         style={{
           border: `1px solid ${colors.border}`,
-          background: currentPage <= 1 ? colors.surfaceAlt : colors.background,
-          color: currentPage <= 1 ? colors.textSecondary : colors.text,
+          background: colors.background,
+          color: colors.text,
           borderRadius: radius.pill,
           padding: `${spacing.xs} ${spacing.sm}`,
           cursor: currentPage <= 1 ? "not-allowed" : "pointer",
         }}
       >
-        Prev
+        Previous
       </button>
       <span style={{ alignSelf: "center", color: colors.text, fontWeight: typography.fontWeightSemibold }}>
         {label} {currentPage} / {totalPages}
@@ -38,8 +38,8 @@ export default function AdminPagination({
         disabled={currentPage >= totalPages}
         style={{
           border: `1px solid ${colors.border}`,
-          background: currentPage >= totalPages ? colors.surfaceAlt : colors.background,
-          color: currentPage >= totalPages ? colors.textSecondary : colors.text,
+          background: colors.background,
+          color: colors.text,
           borderRadius: radius.pill,
           padding: `${spacing.xs} ${spacing.sm}`,
           cursor: currentPage >= totalPages ? "not-allowed" : "pointer",

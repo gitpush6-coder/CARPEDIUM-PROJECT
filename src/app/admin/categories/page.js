@@ -22,8 +22,9 @@ import {
   getDocs,
 } from "firebase/firestore";
 import AdminPage from "@/components/admin/common/AdminPage";
-import AdminToolbar from "@/components/admin/common/AdminToolbar";
 import AdminSearch from "@/components/admin/common/AdminSearch";
+import AdminPrimaryButton from "@/components/admin/common/AdminPrimaryButton";
+import AdminFormModal from "@/components/admin/form/AdminFormModal";
 import EmptyState from "@/components/admin/common/EmptyState";
 import LoadingState from "@/components/admin/common/LoadingState";
 import AdminBreadcrumb from "@/components/admin/common/AdminBreadcrumb";
@@ -106,58 +107,21 @@ export default function CategoriesPage() {
       <AdminPage
         title="Categories"
         description="Organize products by collection - Men, Women, Couple & more."
-        bodyStyle={{
-          background: "#ffffff",
-          border: "1px solid #000000",
-          borderRadius: "16px",
-          padding: "24px",
-          marginTop: "32px",
-        }}
         actions={(
-          <>
-            <AdminBreadcrumb items={[{ label: "Admin", href: "/admin/dashboard" }, { label: "Categories" }]} />
-            <AdminToolbar style={{ gap: "24px", justifyContent: "space-between", marginTop: "8px" }}>
-              <AdminSearch
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search categories..."
-                containerStyle={{ maxWidth: "100%" }}
-              />
-
-              <button
-                type="button"
-                onClick={() => setShowModal(true)}
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: "8px",
-                  borderRadius: "16px",
-                  background: "#f5f5f5",
-                  color: "#000000",
-                  padding: "12px 22px",
-                  fontSize: "16px",
-                  fontWeight: 600,
-                  border: "1px solid #7f7f7f",
-                  cursor: "pointer",
-                  transition: "all 0.2s ease",
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.background = "#000000";
-                  e.currentTarget.style.color = "#ffffff";
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.background = "#f5f5f5";
-                  e.currentTarget.style.color = "#000000";
-                }}
-              >
-                <HiOutlinePlus size={18} color="inherit" />
-                Add Category
-              </button>
-            </AdminToolbar>
-          </>
+          <AdminBreadcrumb items={[{ label: "Admin", href: "/admin/dashboard" }, { label: "Categories" }]} />
         )}
       >
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "16px", width: "100%", marginTop: "8px" }}>
+          <AdminSearch
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Search categories..."
+          />
+          <AdminPrimaryButton type="button" onClick={() => setShowModal(true)}>
+            Add Category
+          </AdminPrimaryButton>
+        </div>
+
         {loading ? (
           <LoadingState message="Loading categories..." />
         ) : categoryItems.length === 0 ? (
@@ -315,7 +279,16 @@ export default function CategoriesPage() {
         }}
       />
 
-      {showModal && (
+      <AdminFormModal
+        isOpen={showModal}
+        title={editingCategory ? "Edit category" : "Add category"}
+        submitButtonText={editingCategory ? "Update Category" : "Create Category"}
+        formId="category-form"
+        onClose={() => {
+          setShowModal(false);
+          setEditingCategory(null);
+        }}
+      >
         <CategoryForm
           key={editingCategory?.id || "new-category"}
           onClose={() => {
@@ -326,7 +299,7 @@ export default function CategoriesPage() {
           categoryItems={categoryItems}
           editingCategory={editingCategory}
         />
-      )}
+      </AdminFormModal>
     </>
   );
 }
@@ -378,7 +351,9 @@ function CategoryForm({
   const generateSubcategoryId = () =>
     `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
-  const handleCreateCategory = async () => {
+  const handleCreateCategory = async (event) => {
+    event.preventDefault();
+
     if (!name.trim()) {
       alert("Category name is required.");
       return;
@@ -461,247 +436,121 @@ function CategoryForm({
   };
 
   return (
-    <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        background: "rgba(17, 24, 39, 0.35)",
-        display: "flex",
-        justifyContent: "center",
-        alignItems: "center",
-        zIndex: 9999,
-        padding: "24px",
-      }}
-    >
-      <div
-        style={{
-          width: "780px",
-          maxWidth: "100%",
-          maxHeight: "92vh",
-          overflowY: "auto",
-          background: "#ffffff",
-          borderRadius: "20px",
-          border: "1px solid #7f7f7f",
-          boxShadow: "0 18px 60px rgba(0, 0, 0, 0.14)",
-          color: "#000000",
-          fontFamily: "Times New Roman, serif",
-        }}
-      >
-        <div
-          style={{
-            padding: "20px 28px",
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            borderBottom: "1px solid #e5e7eb",
-          }}
-        >
-          <h2 style={{ margin: 0, fontSize: "18px", fontWeight: 700 }}>
-            {editingCategory
-              ? "Edit Category"
-              : "Add New Category"}
-          </h2>
-          <button onClick={onClose} style={{ background: "transparent", border: "none", color: "#000000", cursor: "pointer" }}>
-            <HiOutlineXMark size={22} />
-          </button>
+    <form id="category-form" onSubmit={handleCreateCategory} style={{ display: "grid", gap: "24px" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "20px 16px" }}>
+        <div style={{ gridColumn: "1 / span 2" }}>
+          <label style={labelStyle}>Category Name</label>
+          <input style={inputStyle} placeholder="T-Shirts" value={name} onChange={handleNameChange} />
         </div>
-
-        <div style={{ padding: "24px" }}>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "20px 16px" }}>
-            <div style={{ gridColumn: "1 / span 2" }}>
-              <label style={labelStyle}>Category Name</label>
-              <input
-                style={inputStyle}
-                placeholder="T-Shirts"
-                value={name}
-                onChange={handleNameChange}
-              />
-            </div>
-            <div style={{ gridColumn: "1 / span 2" }}>
-              <label style={labelStyle}>Slug</label>
-              <input
-                style={inputStyle}
-                placeholder="t-shirts"
-                value={slug}
-                onChange={(e) => setSlug(e.target.value)}
-              />
-            </div>
-            <div style={{ gridColumn: "1 / span 2" }}>
-              <label style={labelStyle}>Description</label>
-              <textarea
-                rows={4}
-                placeholder="Describe this category"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                style={{
-                  width: "100%",
-                  background: "#ffffff",
-                  border: "1px solid #7f7f7f",
-                  borderRadius: "14px",
-                  padding: "14px",
-                  color: "#000000",
-                  resize: "vertical",
-                  outline: "none",
-                  fontFamily: "Times New Roman, serif",
-                }}
-              />
-            </div>
-            <div style={{ gridColumn: "1 / span 2" }}>
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  marginBottom: "12px",
-                }}
-              >
-                <label style={labelStyle}>Subcategories</label>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSubcategories((prev) => [
-                      ...prev,
-                      {
-                        id: generateSubcategoryId(),
-                        name: "",
-                        slug: "",
-                      },
-                    ])
-                  }
-                  style={{
-                    border: "none",
-                    background: "#111827",
-                    color: "#ffffff",
-                    borderRadius: "12px",
-                    padding: "10px 16px",
-                    cursor: "pointer",
-                    fontSize: "12px",
-                    fontWeight: 700,
-                  }}
-                >
-                  Add Subcategory
-                </button>
-              </div>
-              {subcategories.map((sub, index) => (
-                <div
-                  key={sub.id}
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "1fr auto",
-                    gap: "10px",
-                    marginBottom: "10px",
-                  }}
-                >
-                  <div style={{ display: "grid", gap: "10px" }}>
-                    <input
-                      style={inputStyle}
-                      placeholder="Subcategory name"
-                      value={sub.name}
-                      onChange={(e) => {
-                        const value = e.target.value;
-                        setSubcategories((prev) =>
-                          prev.map((item, i) =>
-                            i === index
-                              ? {
-                                  ...item,
-                                  name: value,
-                                  slug: value
-                                    .toLowerCase()
-                                    .replace(/\s+/g, "-")
-                                    .replace(/[^a-z0-9-]/g, ""),
-                                }
-                              : item
-                          )
-                        );
-                      }}
-                    />
-                    <input
-                      style={inputStyle}
-                      placeholder="Subcategory slug"
-                      value={sub.slug}
-                      onChange={(e) => {
-                        const value = e.target.value;
-                        setSubcategories((prev) =>
-                          prev.map((item, i) =>
-                            i === index ? { ...item, slug: value } : item
-                          )
-                        );
-                      }}
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSubcategories((prev) =>
-                        prev.filter((_, i) => i !== index)
-                      )
-                    }
-                    style={{
-                      border: "none",
-                      background: "#ef4444",
-                      color: "#ffffff",
-                      borderRadius: "12px",
-                      padding: "0 12px",
-                      cursor: "pointer",
-                      fontSize: "14px",
-                    }}
-                  >
-                    Remove
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div
+        <div style={{ gridColumn: "1 / span 2" }}>
+          <label style={labelStyle}>Slug</label>
+          <input style={inputStyle} placeholder="t-shirts" value={slug} onChange={(e) => setSlug(e.target.value)} />
+        </div>
+        <div style={{ gridColumn: "1 / span 2" }}>
+          <label style={labelStyle}>Description</label>
+          <textarea
+            rows={4}
+            placeholder="Describe this category"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
             style={{
-              marginTop: "28px",
-              borderTop: "1px solid #e5e7eb",
-              paddingTop: "18px",
-              display: "flex",
-              justifyContent: "flex-end",
-              gap: "12px",
-            }}>
+              width: "100%",
+              background: "#ffffff",
+              border: "1px solid #7f7f7f",
+              borderRadius: "14px",
+              padding: "14px",
+              color: "#000000",
+              resize: "vertical",
+              outline: "none",
+              fontFamily: "Times New Roman, serif",
+            }}
+          />
+        </div>
+        <div style={{ gridColumn: "1 / span 2" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
+            <label style={labelStyle}>Subcategories</label>
             <button
-              onClick={onClose}
+              type="button"
+              onClick={() =>
+                setSubcategories((prev) => [
+                  ...prev,
+                  {
+                    id: generateSubcategoryId(),
+                    name: "",
+                    slug: "",
+                  },
+                ])
+              }
               style={{
-                height: "42px",
-                padding: "0 20px",
-                background: "#ffffff",
-                color: "#000000",
-                border: "1px solid #7f7f7f",
-                borderRadius: "12px",
-                cursor: "pointer"
-              }}>
-              Cancel
-            </button>
-            <button
-              onClick={handleCreateCategory}
-              disabled={saving}
-              style={{
-                height: "42px",
-                padding: "0 22px",
                 border: "none",
-                borderRadius: "12px",
-                background: saving ? "#6b7280" : "#111827",
+                background: "#111827",
                 color: "#ffffff",
+                borderRadius: "12px",
+                padding: "10px 16px",
+                cursor: "pointer",
+                fontSize: "12px",
                 fontWeight: 700,
-                cursor: saving ? "not-allowed" : "pointer",
               }}
             >
-              {
-                 saving
-                  ? editingCategory
-                    ? "Updating..."
-                    : "Creating..."
-                  : editingCategory
-                    ? "Update Category"
-                    : "Create Category"
-              }
+              Add Subcategory
             </button>
           </div>
+          {subcategories.map((sub, index) => (
+            <div key={sub.id} style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: "10px", marginBottom: "10px" }}>
+              <div style={{ display: "grid", gap: "10px" }}>
+                <input
+                  style={inputStyle}
+                  placeholder="Subcategory name"
+                  value={sub.name}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    setSubcategories((prev) =>
+                      prev.map((item, i) =>
+                        i === index
+                          ? {
+                            ...item,
+                            name: value,
+                            slug: value
+                              .toLowerCase()
+                              .replace(/\s+/g, "-")
+                              .replace(/[^a-z0-9-]/g, ""),
+                          }
+                          : item
+                      )
+                    );
+                  }}
+                />
+                <input
+                  style={inputStyle}
+                  placeholder="Subcategory slug"
+                  value={sub.slug}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    setSubcategories((prev) =>
+                      prev.map((item, i) => (i === index ? { ...item, slug: value } : item))
+                    );
+                  }}
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setSubcategories((prev) => prev.filter((_, i) => i !== index))}
+                style={{
+                  border: "none",
+                  background: "#ef4444",
+                  color: "#ffffff",
+                  borderRadius: "12px",
+                  padding: "0 12px",
+                  cursor: "pointer",
+                  fontSize: "14px",
+                }}
+              >
+                Remove
+              </button>
+            </div>
+          ))}
         </div>
       </div>
-    </div>
+    </form>
   );
 }

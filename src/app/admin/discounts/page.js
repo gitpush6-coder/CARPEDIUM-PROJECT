@@ -15,12 +15,15 @@ import {
 import { HiOutlineMagnifyingGlass, HiOutlinePlus, HiOutlineTag, HiOutlineTrash } from "react-icons/hi2";
 import { db } from "@/lib/firebase";
 import AdminPage from "@/components/admin/common/AdminPage";
-import AdminToolbar from "@/components/admin/common/AdminToolbar";
 import AdminSearch from "@/components/admin/common/AdminSearch";
+import AdminPrimaryButton from "@/components/admin/common/AdminPrimaryButton";
+import AdminFormModal from "@/components/admin/form/AdminFormModal";
 import AdminBreadcrumb from "@/components/admin/common/AdminBreadcrumb";
 import EmptyState from "@/components/admin/common/EmptyState";
 import LoadingState from "@/components/admin/common/LoadingState";
 import DeleteDialog from "@/components/admin/common/DeleteDialog";
+import FormRow from "@/components/admin/form/FormRow";
+import FieldColumn from "@/components/admin/form/FieldColumn";
 
 const emptyDiscount = {
   name: "",
@@ -47,6 +50,7 @@ const inputStyle = {
 export default function DiscountsPage() {
   const [discounts, setDiscounts] = useState([]);
   const [form, setForm] = useState(emptyDiscount);
+  const [showModal, setShowModal] = useState(false);
   const [saving, setSaving] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [loading, setLoading] = useState(true);
@@ -110,6 +114,7 @@ export default function DiscountsPage() {
         updatedAt: serverTimestamp(),
       });
       setForm(emptyDiscount);
+      setShowModal(false);
     } catch (error) {
       console.error("Unable to create discount:", error);
       alert("Unable to create discount.");
@@ -148,57 +153,44 @@ export default function DiscountsPage() {
     <AdminPage
       title="Discounts"
       description="Create campaign discounts for all products, categories, or a product id."
-      bodyStyle={{ background: "#ffffff", border: "1px solid #000000", borderRadius: "16px", padding: "24px", marginTop: "32px" }}
       actions={(
-        <>
-          <AdminBreadcrumb items={[{ label: "Admin", href: "/admin/dashboard" }, { label: "Discounts" }]} />
-          <AdminToolbar style={{ gap: "16px", justifyContent: "space-between", marginTop: "8px" }}>
-            <AdminSearch value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Search discounts..." containerStyle={{ maxWidth: "360px" }} />
-            <button
-              type="submit"
-              form="discount-form"
-              disabled={saving}
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: "8px",
-                borderRadius: "16px",
-                background: "#111111",
-                color: "#ffffff",
-                padding: "12px 22px",
-                fontSize: "16px",
-                fontWeight: 600,
-                border: "1px solid #111111",
-                cursor: "pointer",
-                minHeight: "48px",
-              }}
-            >
-              <HiOutlinePlus size={18} />
-              {saving ? "Saving..." : "Add Discount"}
-            </button>
-          </AdminToolbar>
-        </>
+        <AdminBreadcrumb items={[{ label: "Admin", href: "/admin/dashboard" }, { label: "Discounts" }]} />
       )}
     >
-      <div style={{ border: "1px solid #111111", borderRadius: "16px", padding: "20px", marginBottom: "24px" }}>
-        <form id="discount-form" onSubmit={createDiscount} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: "14px" }}>
-          <input placeholder="Campaign name" value={form.name} onChange={(event) => setForm((prev) => ({ ...prev, name: event.target.value }))} style={inputStyle} required />
-          <select value={form.targetType} onChange={(event) => setForm((prev) => ({ ...prev, targetType: event.target.value }))} style={inputStyle}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "16px", width: "100%", marginTop: "8px" }}>
+        <AdminSearch value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Search discounts..." />
+        <AdminPrimaryButton type="button" onClick={() => setShowModal(true)}>
+          Add Discount
+        </AdminPrimaryButton>
+      </div>
+
+      <AdminFormModal
+        isOpen={showModal}
+        title="Add discount"
+        submitButtonText={saving ? "Saving..." : "Add Discount"}
+        loading={saving}
+        onSubmit={createDiscount}
+        onClose={() => setShowModal(false)}
+      >
+        <form id="discount-form" onSubmit={createDiscount}>
+          <FormRow bottomSpace={0}>
+          <FieldColumn placeholder="Campaign name" value={form.name} onChange={(event) => setForm((prev) => ({ ...prev, name: event.target.value }))} inputStyle={inputStyle} required />
+          <FieldColumn as="select" value={form.targetType} onChange={(event) => setForm((prev) => ({ ...prev, targetType: event.target.value }))} inputStyle={inputStyle}>
             <option value="all">All products</option>
             <option value="category">Category</option>
             <option value="product">Product</option>
-          </select>
-          <input placeholder="Target id/slug" value={form.targetValue} onChange={(event) => setForm((prev) => ({ ...prev, targetValue: event.target.value }))} style={inputStyle} />
-          <select value={form.type} onChange={(event) => setForm((prev) => ({ ...prev, type: event.target.value }))} style={inputStyle}>
+          </FieldColumn>
+          <FieldColumn placeholder="Target id/slug" value={form.targetValue} onChange={(event) => setForm((prev) => ({ ...prev, targetValue: event.target.value }))} inputStyle={inputStyle} />
+          <FieldColumn as="select" value={form.type} onChange={(event) => setForm((prev) => ({ ...prev, type: event.target.value }))} inputStyle={inputStyle}>
             <option value="percent">Percent</option>
             <option value="flat">Flat</option>
-          </select>
-          <input placeholder="Value" value={form.value} onChange={(event) => setForm((prev) => ({ ...prev, value: event.target.value }))} style={inputStyle} required />
-          <input type="date" value={form.startsAt} onChange={(event) => setForm((prev) => ({ ...prev, startsAt: event.target.value }))} style={inputStyle} />
-          <input type="date" value={form.endsAt} onChange={(event) => setForm((prev) => ({ ...prev, endsAt: event.target.value }))} style={inputStyle} />
+          </FieldColumn>
+          <FieldColumn placeholder="Value" value={form.value} onChange={(event) => setForm((prev) => ({ ...prev, value: event.target.value }))} inputStyle={inputStyle} required />
+          <FieldColumn type="date" value={form.startsAt} onChange={(event) => setForm((prev) => ({ ...prev, startsAt: event.target.value }))} inputStyle={inputStyle} />
+          <FieldColumn type="date" value={form.endsAt} onChange={(event) => setForm((prev) => ({ ...prev, endsAt: event.target.value }))} inputStyle={inputStyle} />
+          </FormRow>
         </form>
-      </div>
+      </AdminFormModal>
 
       {loading ? (
         <LoadingState message="Loading discounts..." />

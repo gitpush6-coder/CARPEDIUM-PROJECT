@@ -7,9 +7,11 @@ import { HiOutlineChevronRight } from "react-icons/hi2";
 import { collection, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useViewportFlags } from "@/lib/useViewportFlags";
+import SiteShell from "../layout/SiteShell";
 import colors from "@/theme/colors";
 import radius from "@/theme/radius";
 import shadows from "@/theme/shadows";
+import spacing from "@/theme/spacing";
 import typography from "@/theme/typography";
 
 const normalize = (value) => String(value || "").trim().toLowerCase();
@@ -134,17 +136,22 @@ function BestSellers() {
   );
 
   return (
-    <section>
-      <div>
-        <div style={{ height: "30px" }} />
-
+    <section
+      style={{
+        width: "100%",
+        paddingTop: spacing.lg,
+        paddingBottom: spacing.lg,
+        background: colors.background,
+      }}
+    >
+      <SiteShell>
         <div
           style={{
             height: "44px",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            margin: "20px 0",
+            paddingBottom: spacing.md,
             gap: "12px",
           }}
         >
@@ -367,7 +374,7 @@ function BestSellers() {
             })}
           </div>
         )}
-      </div>
+      </SiteShell>
     </section>
   );
 }

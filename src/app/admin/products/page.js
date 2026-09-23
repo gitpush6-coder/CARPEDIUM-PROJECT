@@ -4,12 +4,10 @@ import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import {
   HiOutlineMagnifyingGlass,
-  HiOutlinePlus,
   HiOutlineShoppingBag,
   HiOutlinePencilSquare,
   HiOutlineTrash,
   HiOutlineXMark,
-  HiOutlineArrowPath,
 } from "react-icons/hi2";
 import { db } from "@/lib/firebase";
 import {
@@ -22,18 +20,20 @@ import {
   updateDoc,
 } from "firebase/firestore";
 import { deleteObject, ref } from "firebase/storage";
-
 import { storage } from "@/lib/firebase";
 import { useViewportFlags } from "@/lib/useViewportFlags";
 import { buildProductStoragePath, uploadProductImageAsset } from "@/services/uploadService";
 import AdminPage from "@/components/admin/common/AdminPage";
-import AdminToolbar from "@/components/admin/common/AdminToolbar";
 import AdminSearch from "@/components/admin/common/AdminSearch";
+import AdminPrimaryButton from "@/components/admin/common/AdminPrimaryButton";
 import AdminBreadcrumb from "@/components/admin/common/AdminBreadcrumb";
 import EmptyState from "@/components/admin/common/EmptyState";
 import LoadingState from "@/components/admin/common/LoadingState";
 import DeleteDialog from "@/components/admin/common/DeleteDialog";
 import AdminPagination from "@/components/admin/common/AdminPagination";
+import AdminFormModal from "@/components/admin/form/AdminFormModal";
+import FormRow from "@/components/admin/form/FormRow";
+import FieldColumn from "@/components/admin/form/FieldColumn";
 
 const formatProductPrice = (price) => {
   if (price === undefined || price === null || price === "") return "—";
@@ -75,6 +75,37 @@ const getProductStorageContext = (productData = {}) => ({
   subCategorySlug: productData.subCategorySlug || productData.subCategoryId || "subcategory",
   productSlug: productData.slug || productData.name || "product",
 });
+
+const normalizeCategoryValue = (value) =>
+  String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+
+const matchesSelectedCategory = (product, selectedCategory) => {
+  if (!selectedCategory) return true;
+
+  const selectedCategoryValues = [selectedCategory.id, selectedCategory.slug, selectedCategory.name]
+    .filter(Boolean)
+    .map(normalizeCategoryValue);
+
+  if (!selectedCategoryValues.length) return true;
+
+  const productCategoryValues = [
+    product.categoryId,
+    product.categorySlug,
+    product.categoryName,
+    product.category,
+    product.subCategoryId,
+    product.subCategorySlug,
+    product.subCategoryName,
+  ]
+    .filter(Boolean)
+    .map(normalizeCategoryValue);
+
+  return selectedCategoryValues.some((value) => productCategoryValues.includes(value));
+};
 
 const createColorImageState = (imageUrls = []) =>
   imageUrls.map((url) => ({
@@ -270,17 +301,7 @@ export default function ProductsPage() {
   const filteredProductItems = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
     const list = selectedCategory
-      ? productItems.filter((product) => {
-        const productCategories = [product.categoryId, product.category, product.categorySlug]
-          .filter(Boolean)
-          .map((value) => String(value).toLowerCase());
-
-        const selectedCategoryValues = [selectedCategory.id, selectedCategory.slug, selectedCategory.name]
-          .filter(Boolean)
-          .map((value) => String(value).toLowerCase());
-
-        return selectedCategoryValues.some((categoryValue) => productCategories.includes(categoryValue));
-      })
+      ? productItems.filter((product) => matchesSelectedCategory(product, selectedCategory))
       : productItems;
 
     if (!term) return list;
@@ -368,117 +389,84 @@ export default function ProductsPage() {
     <AdminPage
       title="Products"
       description="Manage your product catalog, images, and variants from one place."
-      bodyStyle={{
-        background: "#ffffff",
-        border: "1px solid #000000",
-        borderRadius: isMax768 ? "12px" : "16px",
-        padding: isMax768 ? "16px" : "24px",
-        marginTop: "32px",
-      }}
       actions={(
-        <>
-          <AdminBreadcrumb items={[{ label: "Admin", href: "/admin/dashboard" }, { label: "Products" }]} />
-          <AdminToolbar style={{ gap: "16px", justifyContent: "space-between", marginTop: "8px" }}>
-            <AdminSearch
-              value={searchTerm}
-              onChange={(event) => {
-                setSearchTerm(event.target.value);
-                setCurrentPage(1);
-              }}
-              placeholder="Search products..."
-              containerStyle={{ maxWidth: isMax768 ? "100%" : "360px" }}
-            />
-            <button
-              type="button"
-              onClick={() => {
-                setEditingProduct(null);
-                setShowModal(true);
-              }}
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: "8px",
-                borderRadius: "16px",
-                background: "#f5f5f5",
-                color: "#000000",
-                padding: "12px 22px",
-                fontSize: "16px",
-                fontWeight: 600,
-                border: "1px solid #7f7f7f",
-                cursor: "pointer",
-                transition: "all 0.2s ease",
-                width: isMax768 ? "100%" : undefined,
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.background = "#000000";
-                e.currentTarget.style.color = "#ffffff";
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.background = "#f5f5f5";
-                e.currentTarget.style.color = "#000000";
-              }}
-            >
-              <HiOutlinePlus size={18} color="inherit" />
-              Add Product
-            </button>
-          </AdminToolbar>
-          <div style={{ marginTop: "16px", display: "flex", flexWrap: "wrap", gap: "10px", alignItems: "center" }}>
-            <select
-              value={sortKey}
-              onChange={(event) => setSortKey(event.target.value)}
-              style={{ border: "1px solid #7f7f7f", borderRadius: "999px", padding: "8px 14px", background: "#ffffff", color: "#000000" }}
-            >
-              <option value="name">Sort by Name</option>
-              <option value="price">Sort by Price</option>
-              <option value="status">Sort by Status</option>
-            </select>
-            <button
-              type="button"
-              onClick={() => setSortDirection((current) => (current === "asc" ? "desc" : "asc"))}
-              style={{ border: "1px solid #7f7f7f", borderRadius: "999px", padding: "8px 14px", background: "#ffffff", color: "#000000" }}
-            >
-              {sortDirection === "asc" ? "Ascending" : "Descending"}
-            </button>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
-              {[
-                { id: "All", name: "All" },
-                ...categoryItems,
-              ].map((category) => {
-                const selected = activeCategory === category.id;
-                return (
-                  <button
-                    key={category.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveCategory(category.id);
-                      setCurrentPage(1);
-                    }}
-                    style={{
-                      borderRadius: "999px",
-                      padding: "10px 18px",
-                      fontSize: "12px",
-                      fontWeight: 700,
-                      letterSpacing: "0.15em",
-                      textTransform: "uppercase",
-                      border: selected ? "1px solid #000000" : "1px solid #7f7f7f",
-                      cursor: "pointer",
-                      background: selected ? "#000000" : "#ffffff",
-                      color: selected ? "#ffffff" : "#000000",
-                      transition: "all 0.2s ease",
-                    }}
-                  >
-                    {category.name}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </>
+        <AdminBreadcrumb items={[{ label: "Admin", href: "/admin/dashboard" }, { label: "Products" }]} />
       )}
     >
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "16px", width: "100%", marginTop: "8px" }}>
+        <AdminSearch
+          value={searchTerm}
+          onChange={(event) => {
+            setSearchTerm(event.target.value);
+            setCurrentPage(1);
+          }}
+          placeholder="Search products..."
+        />
+        <AdminPrimaryButton
+          type="button"
+          onClick={() => {
+            setEditingProduct(null);
+            setShowModal(true);
+          }}
+        >
+          Add Product
+        </AdminPrimaryButton>
+      </div>
+
+      <div style={{ marginTop: "22px", display: "flex", flexWrap: "wrap", gap: "10px", alignItems: "center" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
+          {[
+            { id: "All", name: "All" },
+            ...categoryItems,
+          ].map((category) => {
+            const selected = activeCategory === category.id;
+            return (
+              <button
+                key={category.id}
+                type="button"
+                onClick={() => {
+                  setActiveCategory(category.id);
+                  setCurrentPage(1);
+                }}
+                style={{
+                  borderRadius: "999px",
+                  padding: "10px 18px",
+                  fontSize: "12px",
+                  fontWeight: 700,
+                  letterSpacing: "0.15em",
+                  textTransform: "uppercase",
+                  border: selected ? "1px solid #000000" : "1px solid #7f7f7f",
+                  cursor: "pointer",
+                  background: selected ? "#000000" : "#ffffff",
+                  color: selected ? "#ffffff" : "#000000",
+                  transition: "all 0.2s ease",
+                }}
+              >
+                {category.name}
+              </button>
+            );
+          })}
+        </div>
+        <button
+          type="button"
+          onClick={() => setSortDirection((current) => (current === "asc" ? "desc" : "asc"))}
+          style={{ fontSize: "12px", fontWeight: 700, letterSpacing: "0.15em", textTransform: "uppercase", border: "1px solid #7f7f7f", borderRadius: "999px", padding: "10px 18px", background: "#ffffff", color: "#000000", minWidth: "140px", textAlign: "center" }}
+        >
+          {sortDirection === "asc" ? "Ascending" : "Descending"}
+        </button>
+        <select
+          value={sortKey}
+          onChange={(event) => setSortKey(event.target.value)}
+          style={{ fontSize: "13px", fontWeight: 700, letterSpacing: "0.15em", textTransform: "uppercase", border: "1px solid #7f7f7f", borderRadius: "999px", padding: "11px 18px", background: "#ffffff", color: "#000000", minWidth: "100px", textAlign: "left" }}
+        >
+          <option value="name">Sort by Name</option>
+          <option value="price">Sort by Price</option>
+          <option value="status">Sort by Status</option>
+        </select>
+      </div>
+
       {errorMessage ? (
-        <div style={{ marginBottom: "16px", border: "1px solid #dc2626", borderRadius: "12px", padding: "12px 14px", background: "#fef2f2", color: "#991b1b" }}>
+        <div style={{ marginTop: "24px", marginBottom: "16px", border: "1px solid #dc2626", borderRadius: "12px", padding: "12px 14px", background: "#fef2f2", color: "#991b1b" }}>
           {errorMessage}
         </div>
       ) : null}
@@ -599,67 +587,67 @@ function ProductForm({
   const { isMax768 } = useViewportFlags();
   const [productData, setProductData] = useState(() => {
     const emptyProduct = {
-    brand: "",
+      brand: "",
 
-    name: "",
+      name: "",
 
-    slug: "",
+      slug: "",
 
-    categoryId: "",
+      categoryId: "",
 
-    categoryName: "",
+      categoryName: "",
 
-    categorySlug: "",
+      categorySlug: "",
 
-    subCategoryId: "",
+      subCategoryId: "",
 
-    subCategoryName: "",
+      subCategoryName: "",
 
-    subCategorySlug: "",
+      subCategorySlug: "",
 
-    price: "",
+      price: "",
 
-    salePrice: "",
+      salePrice: "",
 
-    thumbnail: "",
+      thumbnail: "",
 
-    description: "",
+      description: "",
 
-    editorsNote: "",
+      editorsNote: "",
 
-    sizeAndFit: "",
+      sizeAndFit: "",
 
-    detailsAndCare: "",
+      detailsAndCare: "",
 
-    deliveryAndReturns: "",
+      deliveryAndReturns: "",
 
-    featured: false,
+      featured: false,
 
-    status: "active",
+      status: "active",
 
-    colors: [
-      {
-        colorName: "",
-        colorCode: "",
-        images: [],
+      colors: [
+        {
+          colorName: "",
+          colorCode: "",
+          images: [],
+        },
+      ],
+
+      variants: [
+        {
+          sku: "",
+          color: "",
+          size: "",
+          stock: "",
+        },
+      ],
+
+      shownHereWith: [],
+
+      seo: {
+        metaTitle: "",
+        metaDescription: "",
       },
-    ],
-
-    variants: [
-      {
-        sku: "",
-        color: "",
-        size: "",
-        stock: "",
-      },
-    ],
-
-    shownHereWith: [],
-
-    seo: {
-      metaTitle: "",
-      metaDescription: "",
-    },
 
       galleryImages: [],
     };
@@ -996,14 +984,14 @@ function ProductForm({
       prev.map((images, index) =>
         index === colorIndex
           ? [
-              ...images,
-              ...selectedFiles.map((file) => ({
-                url: "",
-                preview: URL.createObjectURL(file),
-                file,
-                isExisting: false,
-              })),
-            ]
+            ...images,
+            ...selectedFiles.map((file) => ({
+              url: "",
+              preview: URL.createObjectURL(file),
+              file,
+              isExisting: false,
+            })),
+          ]
           : images
       )
     );
@@ -1032,731 +1020,533 @@ function ProductForm({
 
   const inputStyle = {
     width: "100%",
-    height: "46px",
-    background: "#ffffff",
+    minHeight: 48,
+    padding: "12px 14px",
     border: "1px solid #7f7f7f",
-    borderRadius: "14px",
-    padding: "0 14px",
-    color: "#000000",
-    outline: "none",
-    fontSize: "15px",
+    borderRadius: 12,
+    background: "#ffffff",
+    color: "#111111",
+    fontSize: 15,
     fontFamily: "Times New Roman, serif",
+    boxSizing: "border-box",
+    outline: "none",
   };
 
   const labelStyle = {
-    fontSize: "12px",
-    color: "#4b5563",
+    fontSize: 14,
     fontWeight: 700,
-    marginBottom: "8px",
-    display: "block",
-    textTransform: "uppercase",
-    letterSpacing: "0.08em",
+    fontFamily: "Times New Roman, serif",
+    color: "#4b5563",
   };
 
   return (
-    <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        background: "rgba(17, 24, 39, 0.35)",
-        display: "flex",
-        justifyContent: "center",
-        alignItems: isMax768 ? "stretch" : "center",
-        zIndex: 9999,
-        padding: isMax768 ? "10px" : "24px",
-      }}
+    <AdminFormModal
+      isOpen
+      title={product?.id ? "Edit product" : "Add new product"}
+      submitButtonText={uploading ? (product?.id ? "Updating Product..." : "Creating Product...") : (product?.id ? "Update Product" : "Create Product")}
+      loading={uploading}
+      onClose={onClose}
+      formId="product-form"
     >
-      <div
-        style={{
-          width: isMax768 ? "100%" : "780px",
-          maxWidth: "100%",
-          maxHeight: isMax768 ? "calc(100dvh - 20px)" : "92vh",
-          overflowY: "auto",
-          background: "#ffffff",
-          borderRadius: isMax768 ? "14px" : "20px",
-          border: "1px solid #7f7f7f",
-          boxShadow: "0 18px 60px rgba(0, 0, 0, 0.14)",
-          color: "#000000",
-          fontFamily: "Times New Roman, serif",
-        }}
-      >
-        {/* Header */}
+      <form id="product-form" onSubmit={(event) => {
+        event.preventDefault();
+        saveProduct();
+      }}>
         <div
           style={{
-            padding: isMax768 ? "16px" : "20px 28px",
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            borderBottom: "1px solid #e5e7eb",
+            flex: 1,
+            overflowY: "auto",
+            overflowX: "hidden",
           }}
         >
-          <h2
-            style={{
-              margin: 0,
-              fontSize: "18px",
-              fontWeight: 700,
-            }}
-          >
-            {product?.id ? "Edit product" : "Add new product"}
-          </h2>
+          <FormRow bottomSpace={0} style={{ gridTemplateColumns: isMax768 ? "1fr" : "1fr 1fr", gap: "20px 16px" }}>
+            <FieldColumn
+              label="Brand"
+              placeholder="CELINE"
+              value={productData.brand}
+              onChange={(e) =>
+                handleChange(
+                  "brand",
+                  e.target.value
+                )
+              }
+            />
 
-          <button
-            onClick={onClose}
-            style={{
-              background: "transparent",
-              border: "none",
-              color: "#000000",
-              cursor: "pointer",
-            }}
-          >
-            <HiOutlineXMark size={22} />
-          </button>
-        </div>
+            <FieldColumn
+              label="Title"
+              placeholder="Product Name"
+              value={productData.name}
+              onChange={(e) => {
+                handleChange(
+                  "name",
+                  e.target.value
+                );
 
-        <div style={{ padding: isMax768 ? "16px" : "24px" }}>
-          {/* Grid */}
+                handleChange(
+                  "slug",
+                  generateSlug(
+                    e.target.value
+                  )
+                );
+              }}
+            />
+
+            <FieldColumn
+              label="Slug"
+              placeholder="boombox-tee"
+              value={productData.slug}
+              onChange={(e) =>
+                handleChange(
+                  "slug",
+                  e.target.value
+                )
+              }
+            />
+
+            <FieldColumn
+              label="Category"
+              as="select"
+              value={productData.categoryId}
+              onChange={(e) => {
+                const category = categories.find((item) => item.id === e.target.value);
+                handleChange("categoryId", e.target.value);
+                handleChange("categoryName", category?.name || "");
+                handleChange("categorySlug", category?.slug || "");
+                handleChange("subCategoryId", "");
+                handleChange("subCategoryName", "");
+                handleChange("subCategorySlug", "");
+              }}
+            >
+              <option value="">Select category</option>
+              {categories.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+            </FieldColumn>
+
+            {categories.find((item) => item.id === productData.categoryId)?.subcategories?.length ? (
+              <FieldColumn
+                label="Sub Category"
+                as="select"
+                value={productData.subCategoryId}
+                onChange={(e) => {
+                  const category = categories.find((item) => item.id === productData.categoryId);
+                  const subcategory = category?.subcategories?.find(
+                    (sub) => sub.id === e.target.value || sub.slug === e.target.value
+                  );
+                  handleChange("subCategoryId", e.target.value);
+                  handleChange("subCategoryName", subcategory?.name || e.target.value);
+                  handleChange("subCategorySlug", subcategory?.slug || e.target.value);
+                }}
+              >
+                <option value="">Select subcategory</option>
+                {categories
+                  .find((item) => item.id === productData.categoryId)
+                  ?.subcategories?.map((sub) => (
+                    <option key={sub.id || sub.slug} value={sub.id || sub.slug}>
+                      {sub.name}
+                    </option>
+                  ))}
+              </FieldColumn>
+            ) : (
+              <FieldColumn
+                label="Sub Category"
+                placeholder="polo-shirts"
+                value={productData.subCategoryId}
+                onChange={(e) => {
+                  handleChange("subCategoryId", e.target.value);
+                  handleChange("subCategoryName", e.target.value);
+                  handleChange("subCategorySlug", e.target.value);
+                }}
+              />
+            )}
+
+            <FieldColumn
+              label="Price (₹)"
+              type="number"
+              placeholder="999"
+              value={productData.price}
+              onChange={(e) =>
+                handleChange(
+                  "price",
+                  e.target.value
+                )
+              }
+            />
+
+            <FieldColumn
+              label="Sale Price"
+              type="number"
+              value={productData.salePrice}
+              onChange={(e) =>
+                handleChange(
+                  "salePrice",
+                  e.target.value
+                )
+              }
+            />
+
+            <FieldColumn
+              label="Status"
+              as="select"
+              value={productData.status}
+              onChange={(e) =>
+                handleChange(
+                  "status",
+                  e.target.value
+                )
+              }
+            >
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+              <option value="draft">Draft</option>
+            </FieldColumn>
+
+            <FieldColumn
+              style={{ gridColumn: isMax768 ? "auto" : "1 / span 2" }}
+              rows={5}
+              label="Description"
+              placeholder="Premium combed cotton..."
+              value={productData.description}
+              onChange={(e) =>
+                handleChange(
+                  "description",
+                  e.target.value
+                )
+              }
+            />
+
+            <FieldColumn
+              style={{ gridColumn: isMax768 ? "auto" : "1 / span 2" }}
+              rows={5}
+              label="Editors Note"
+              placeholder="Premium combed cotton..."
+              value={productData.editorsNote}
+              onChange={(e) =>
+                handleChange(
+                  "editorsNote",
+                  e.target.value
+                )
+              }
+            />
+
+            <FieldColumn
+              style={{ gridColumn: isMax768 ? "auto" : "1 / span 2" }}
+              rows={5}
+              label="Size & Fit"
+              placeholder="Premium combed cotton..."
+              value={productData.sizeAndFit}
+              onChange={(e) =>
+                handleChange(
+                  "sizeAndFit",
+                  e.target.value
+                )
+              }
+            />
+
+            <FieldColumn
+              style={{ gridColumn: isMax768 ? "auto" : "1 / span 2" }}
+              rows={5}
+              label="Details & Care"
+              placeholder="Premium combed cotton..."
+              value={productData.detailsAndCare}
+              onChange={(e) =>
+                handleChange(
+                  "detailsAndCare",
+                  e.target.value
+                )
+              }
+            />
+
+            <FieldColumn
+              style={{ gridColumn: isMax768 ? "auto" : "1 / span 2" }}
+              rows={5}
+              label="Delivery & Returns"
+              placeholder="Premium combed cotton..."
+              value={productData.deliveryAndReturns}
+              onChange={(e) =>
+                handleChange(
+                  "deliveryAndReturns",
+                  e.target.value
+                )
+              }
+            />
+
+            <div style={{ gap: "8px", display: "flex", alignItems: "center", gridColumn: isMax768 ? "auto" : "1 / span 2" }}>
+              <input
+                type="checkbox"
+                checked={productData.featured}
+                onChange={(e) =>
+                  handleChange(
+                    "featured",
+                    e.target.checked
+                  )
+                }
+              />
+              <label>Featured Product</label>
+            </div>
+
+            <FieldColumn
+              style={{ gridColumn: isMax768 ? "auto" : "1 / span 2" }}
+              label="Meta Title"
+              value={productData.seo.metaTitle}
+              onChange={(e) =>
+                setProductData((prev) => ({
+                  ...prev,
+                  seo: {
+                    ...prev.seo,
+                    metaTitle: e.target.value,
+                  },
+                }))
+              }
+            />
+
+            <FieldColumn
+              style={{ gridColumn: isMax768 ? "auto" : "1 / span 2" }}
+              label="Meta Description"
+              value={productData.seo.metaDescription}
+              onChange={(e) =>
+                setProductData((prev) => ({
+                  ...prev,
+                  seo: {
+                    ...prev.seo,
+                    metaDescription: e.target.value,
+                  },
+                }))
+              }
+            />
+          </FormRow>
+
           <div
             style={{
-              display: "grid",
-              gridTemplateColumns: isMax768 ? "1fr" : "1fr 1fr",
-              gap: "20px 16px",
+              gridColumn: isMax768 ? "auto" : "1 / span 2",
+              border: "1px solid #e5e7eb",
+              borderRadius: "18px",
+              padding: "18px",
+              background: "#f5f5f5",
+              marginTop: "20px",
             }}
           >
-            <div>
-              <label style={labelStyle}>
-                Brand
-              </label>
-
-              <input
-                style={inputStyle}
-                value={productData.brand}
-                onChange={(e) =>
-                  handleChange(
-                    "brand",
-                    e.target.value
-                  )
-                }
-                placeholder="CELINE"
-              />
-            </div>
-            <div>
-              <label style={labelStyle}>Title *</label>
-              <input
-                style={inputStyle}
-                value={productData.name}
-                onChange={(e) => {
-                  handleChange(
-                    "name",
-                    e.target.value
-                  );
-
-                  handleChange(
-                    "slug",
-                    generateSlug(
-                      e.target.value
-                    )
-                  );
-                }}
-                placeholder="Product Name"
-              />
-            </div>
-
-            <div>
-              <label style={labelStyle}>
-                Slug
-              </label>
-
-              <input
-                style={inputStyle}
-                value={productData.slug}
-                onChange={(e) =>
-                  handleChange(
-                    "slug",
-                    e.target.value
-                  )
-                }
-                placeholder="boombox-tee"
-              />
-            </div>
-
-            <div>
-              <label style={labelStyle}>
-                Category
-              </label>
-
-              <select
-                style={inputStyle}
-                value={productData.categoryId}
-                onChange={(e) => {
-                  const category = categories.find((item) => item.id === e.target.value);
-                  handleChange("categoryId", e.target.value);
-                  handleChange("categoryName", category?.name || "");
-                  handleChange("categorySlug", category?.slug || "");
-                  handleChange("subCategoryId", "");
-                  handleChange("subCategoryName", "");
-                  handleChange("subCategorySlug", "");
-                }}
-              >
-                <option value="">Select category</option>
-                {categories.map((category) => (
-                  <option key={category.id} value={category.id}>
-                    {category.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label style={labelStyle}>
-                Sub Category
-              </label>
-
-              {categories.find((item) => item.id === productData.categoryId)?.subcategories?.length ? (
-                <select
-                  style={inputStyle}
-                  value={productData.subCategoryId}
-                  onChange={(e) => {
-                    const category = categories.find((item) => item.id === productData.categoryId);
-                    const subcategory = category?.subcategories?.find(
-                      (sub) => sub.id === e.target.value || sub.slug === e.target.value
-                    );
-                    handleChange("subCategoryId", e.target.value);
-                    handleChange("subCategoryName", subcategory?.name || e.target.value);
-                    handleChange("subCategorySlug", subcategory?.slug || e.target.value);
+            <div
+              style={{
+                display: "flex",
+                alignItems: isMax768 ? "stretch" : undefined,
+                flexDirection: isMax768 ? "column" : "row",
+                justifyContent: "space-between",
+                marginBottom: "14px",
+              }}
+            >
+              <div>
+                <div
+                  style={{
+                    color: "#374151",
+                    fontWeight: 700,
+                    fontSize: "13px",
                   }}
                 >
-                  <option value="">Select subcategory</option>
-                  {categories
-                    .find((item) => item.id === productData.categoryId)
-                    ?.subcategories?.map((sub) => (
-                      <option key={sub.id || sub.slug} value={sub.id || sub.slug}>
-                        {sub.name}
-                      </option>
-                    ))}
-                </select>
-              ) : (
-                <input
-                  style={inputStyle}
-                  value={productData.subCategoryId}
-                  onChange={(e) => {
-                    handleChange("subCategoryId", e.target.value);
-                    handleChange("subCategoryName", e.target.value);
-                    handleChange("subCategorySlug", e.target.value);
+                  PRODUCT PHOTOS
+                </div>
+
+                <div
+                  style={{
+                    fontSize: "12px",
+                    color: "#6b7280",
+                    marginTop: "4px",
                   }}
-                  placeholder="polo-shirts"
-                />
-              )}
-            </div>
+                >
+                  Up to 8 images — Front, Back, etc.
+                </div>
+              </div>
 
-            <div>
-              <label style={labelStyle}>
-                Price (₹) *
-              </label>
-
-              <input
-                type="number"
-                style={inputStyle}
-                value={productData.price}
-                onChange={(e) =>
-                  handleChange(
-                    "price",
-                    e.target.value
-                  )
-                }
-                placeholder="999"
-              />
-            </div>
-
-            <div>
-              <label style={labelStyle}>
-                Sale Price
-              </label>
-
-              <input
-                type="number"
-                style={inputStyle}
-                value={productData.salePrice}
-                onChange={(e) =>
-                  handleChange(
-                    "salePrice",
-                    e.target.value
-                  )
-                }
-              />
-            </div>
-
-            <div>
-              <label style={labelStyle}>
-                Status
-              </label>
-
-              <select
-                style={inputStyle}
-                value={productData.status}
-                onChange={(e) =>
-                  handleChange(
-                    "status",
-                    e.target.value
-                  )
-                }
+              <div
+                style={{
+                  background: "#f3f4f6",
+                  color: "#111827",
+                  borderRadius: "999px",
+                  padding: "6px 12px",
+                  fontWeight: 700,
+                  fontSize: "12px",
+                }}
               >
-                <option value="active">
-                  Active
-                </option>
-
-                <option value="inactive">
-                  Inactive
-                </option>
-
-                <option value="draft">
-                  Draft
-                </option>
-              </select>
+                {galleryImages.length}/8
+              </div>
             </div>
 
-            <div style={{ gridColumn: isMax768 ? "auto" : "1 / span 2" }}>
-              <label style={labelStyle}>
-                Description
-              </label>
-
-              <textarea
-                rows={5}
-                value={
-                  productData.description
-                }
-                onChange={(e) =>
-                  handleChange(
-                    "description",
-                    e.target.value
-                  )
-                }
-                placeholder="Premium combed cotton..."
+            {uploading && (
+              <div
                 style={{
-                  width: "100%",
-                  background: "#ffffff",
-                  border: "1px solid #7f7f7f",
-                  borderRadius: "14px",
-                  padding: "14px",
-                  color: "#000000",
-                  resize: "vertical",
-                  outline: "none",
+                  marginBottom: "12px",
+                  fontWeight: 600,
+                  color: "#111827",
                 }}
-              />
-            </div>
-
-            <div style={{ gridColumn: isMax768 ? "auto" : "1 / span 2" }}>
-              <label style={labelStyle}>
-                Editors Note
-              </label>
-
-              <textarea
-                rows={4}
-                value={productData.editorsNote}
-                onChange={(e) =>
-                  handleChange(
-                    "editorsNote",
-                    e.target.value
-                  )
-                }
-                style={{
-                  width: "100%",
-                  background: "#ffffff",
-                  border: "1px solid #7f7f7f",
-                  borderRadius: "14px",
-                  padding: "14px",
-                  color: "#000000",
-                  resize: "vertical",
-                  outline: "none",
-                }}
-              />
-            </div>
-
-            <div style={{ gridColumn: isMax768 ? "auto" : "1 / span 2" }}>
-              <label style={labelStyle}>
-                Size & Fit
-              </label>
-
-              <textarea
-                rows={4}
-                value={productData.sizeAndFit}
-                onChange={(e) =>
-                  handleChange(
-                    "sizeAndFit",
-                    e.target.value
-                  )
-                }
-                style={{
-                  width: "100%",
-                  background: "#ffffff",
-                  border: "1px solid #7f7f7f",
-                  borderRadius: "14px",
-                  padding: "14px",
-                  color: "#000000",
-                  resize: "vertical",
-                  outline: "none",
-                }}
-              />
-            </div>
-
-            <div style={{ gridColumn: isMax768 ? "auto" : "1 / span 2" }}>
-              <label style={labelStyle}>
-                Details & Care
-              </label>
-
-              <textarea
-                rows={4}
-                value={productData.detailsAndCare}
-                onChange={(e) =>
-                  handleChange(
-                    "detailsAndCare",
-                    e.target.value
-                  )
-                }
-                style={{
-                  width: "100%",
-                  background: "#ffffff",
-                  border: "1px solid #7f7f7f",
-                  borderRadius: "14px",
-                  padding: "14px",
-                  color: "#000000",
-                  resize: "vertical",
-                  outline: "none",
-                }}
-              />
-            </div>
-
-            <div style={{ gridColumn: isMax768 ? "auto" : "1 / span 2" }}>
-              <label style={labelStyle}>
-                Delivery & Returns
-              </label>
-
-              <textarea
-                rows={4}
-                value={productData.deliveryAndReturns}
-                onChange={(e) =>
-                  handleChange(
-                    "deliveryAndReturns",
-                    e.target.value
-                  )
-                }
-                style={{
-                  width: "100%",
-                  background: "#ffffff",
-                  border: "1px solid #7f7f7f",
-                  borderRadius: "14px",
-                  padding: "14px",
-                  color: "#000000",
-                  resize: "vertical",
-                  outline: "none",
-                }}
-              />
-            </div>
-
-            <div>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={productData.featured}
-                  onChange={(e) =>
-                    handleChange(
-                      "featured",
-                      e.target.checked
-                    )
-                  }
-                />
-
-                Featured Product
-              </label>
-            </div>
-
-            <div style={{ gridColumn: isMax768 ? "auto" : "1 / span 2" }}>
-              <label style={labelStyle}>
-                Meta Title
-              </label>
-
-              <input
-                style={inputStyle}
-                value={productData.seo.metaTitle}
-                onChange={(e) =>
-                  setProductData((prev) => ({
-                    ...prev,
-                    seo: {
-                      ...prev.seo,
-                      metaTitle:
-                        e.target.value,
-                    },
-                  }))
-                }
-              />
-            </div>
-
-            <div style={{ gridColumn: isMax768 ? "auto" : "1 / span 2" }}>
-              <label style={labelStyle}>
-                Meta Description
-              </label>
-
-              <textarea
-                rows={3}
-                value={
-                  productData.seo
-                    .metaDescription
-                }
-                onChange={(e) =>
-                  setProductData((prev) => ({
-                    ...prev,
-                    seo: {
-                      ...prev.seo,
-                      metaDescription:
-                        e.target.value,
-                    },
-                  }))
-                }
-                style={{
-                  width: "100%",
-                  background: "#ffffff",
-                  border: "1px solid #7f7f7f",
-                  borderRadius: "14px",
-                  padding: "14px",
-                  color: "#000000",
-                  resize: "vertical",
-                  outline: "none",
-                }}
-              />
-            </div>
-
-            {/* Upload Card */}
+              >
+                Uploading Images...
+              </div>
+            )}
 
             <div
               style={{
-                gridColumn: isMax768 ? "auto" : "1 / span 2",
-                border: "1px solid #e5e7eb",
-                borderRadius: "18px",
-                padding: "18px",
-                background: "#f5f5f5",
+                display: "flex",
+                gap: "12px",
+                flexWrap: "wrap",
+                marginBottom: "14px",
               }}
             >
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: isMax768 ? "stretch" : undefined,
-                  flexDirection: isMax768 ? "column" : "row",
-                  justifyContent: "space-between",
-                  marginBottom: "14px",
-                }}
-              >
-                <div>
-                  <div
-                    style={{
-                      color: "#374151",
-                      fontWeight: 700,
-                      fontSize: "13px",
-                    }}
-                  >
-                    PRODUCT PHOTOS
-                  </div>
-
-                  <div
-                    style={{
-                      fontSize: "12px",
-                      color: "#6b7280",
-                      marginTop: "4px",
-                    }}
-                  >
-                    Up to 8 images — Front, Back, etc.
-                  </div>
-                </div>
-
-                <div
-                  style={{
-                    background: "#f3f4f6",
-                    color: "#111827",
-                    borderRadius: "999px",
-                    padding: "6px 12px",
-                    fontWeight: 700,
-                    fontSize: "12px",
-                  }}
-                >
-                  {galleryImages.length}/8
-                </div>
-              </div>
-
-              {uploading && (
-                <div
-                  style={{
-                    marginBottom: "12px",
-                    fontWeight: 600,
-                    color: "#111827",
-                  }}
-                >
-                  Uploading Images...
-                </div>
-              )}
-
-              <div
-                style={{
-                  display: "flex",
-                  gap: "12px",
-                  flexWrap: "wrap",
-                  marginBottom: "14px",
-                }}
-              >
-                {galleryImages.length === 0 ? (
-                  <div>
-                    No photos uploaded
-                  </div>
-                ) : (
-                  galleryImages.map(
-                    (image, index) => (
-                      <div
-                        key={image.preview}
+              {galleryImages.length === 0 ? (
+                <div>No photos uploaded</div>
+              ) : (
+                galleryImages.map(
+                  (image, index) => (
+                    <div
+                      key={image.preview}
+                      style={{
+                        position: "relative",
+                        width: "100px",
+                        height: "100px",
+                      }}
+                    >
+                      <Image
+                        src={image.preview}
+                        alt={`Product preview ${index + 1}`}
+                        width={100}
+                        height={100}
                         style={{
-                          position: "relative",
-                          width: "100px",
-                          height: "100px",
+                          width: "100%",
+                          height: "100%",
+                          objectFit: "cover",
+                          borderRadius: "10px",
+                          border: "1px solid #ddd",
+                        }}
+                      />
+                      <button
+                        type="button"
+                        aria-label={`Remove product photo ${index + 1}`}
+                        onClick={() => removeImage(index)}
+                        style={{
+                          position: "absolute",
+                          top: "6px",
+                          right: "6px",
+                          width: "24px",
+                          height: "24px",
+                          padding: 0,
+                          border: "none",
+                          borderRadius: "50%",
+                          background: "rgba(17, 24, 39, 0.85)",
+                          color: "#ffffff",
+                          cursor: "pointer",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
                         }}
                       >
-                        <Image
-                          src={image.preview}
-                          alt={`Product preview ${index + 1}`}
-                          width={100}
-                          height={100}
-                          style={{
-                            width: "100%",
-                            height: "100%",
-                            objectFit: "cover",
-                            borderRadius: "10px",
-                            border: "1px solid #ddd",
-                          }}
-                        />
-                        <button
-                          type="button"
-                          aria-label={`Remove product photo ${index + 1}`}
-                          onClick={() => removeImage(index)}
-                          style={{
-                            position: "absolute",
-                            top: "6px",
-                            right: "6px",
-                            width: "24px",
-                            height: "24px",
-                            padding: 0,
-                            border: "none",
-                            borderRadius: "50%",
-                            background: "rgba(17, 24, 39, 0.85)",
-                            color: "#ffffff",
-                            cursor: "pointer",
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                          }}
-                        >
-                          <HiOutlineXMark size={16} />
-                        </button>
-                      </div>
-                    )
+                        <HiOutlineXMark size={16} />
+                      </button>
+                    </div>
                   )
-                )}
-              </div>
-
-              <div
-                style={{
-                  display: "flex",
-                  gap: "12px",
-                  marginBottom: "14px",
-                }}
-              >
-                <label
-                  style={{
-                    height: "40px",
-                    padding: "0 18px",
-                    borderRadius: "12px",
-                    background: galleryImages.length >= 8 ? "#e5e7eb" : "#ffffff",
-                    border: "1px solid #7f7f7f",
-                    color: galleryImages.length >= 8 ? "#6b7280" : "#000000",
-                    cursor: galleryImages.length >= 8 ? "not-allowed" : "pointer",
-                    display: "flex",
-                    alignItems: "center",
-                    pointerEvents: galleryImages.length >= 8 ? "none" : "auto",
-                  }}
-                >
-                  Add Photos
-
-                  <input
-                    type="file"
-                    multiple
-                    accept="image/*"
-                    hidden
-                    disabled={galleryImages.length >= 8}
-                    onChange={(e) => {
-                      addImages(Array.from(e.target.files));
-                      e.target.value = "";
-                    }}
-                  />
-                </label>
-              </div>
-
-              {galleryImages.length >= 8 && (
-                <div
-                  role="status"
-                  style={{
-                    margin: "-4px 0 14px",
-                    color: "#6b7280",
-                    fontSize: "12px",
-                    lineHeight: 1.5,
-                  }}
-                >
-                  Maximum of 8 photos reached. Remove a photo to add another.
-                </div>
+                )
               )}
+            </div>
 
-              <div
+            <div
+              style={{
+                display: "flex",
+                gap: "12px",
+                marginBottom: "14px",
+              }}
+            >
+              <label
                 style={{
+                  height: "40px",
+                  padding: "0 18px",
+                  borderRadius: "12px",
+                  background: galleryImages.length >= 8 ? "#e5e7eb" : "#ffffff",
+                  border: "1px solid #7f7f7f",
+                  color: galleryImages.length >= 8 ? "#6b7280" : "#000000",
+                  cursor: galleryImages.length >= 8 ? "not-allowed" : "pointer",
                   display: "flex",
-                  alignItems: isMax768 ? "stretch" : undefined,
-                  flexDirection: isMax768 ? "column" : "row",
-                  gap: "10px",
+                  alignItems: "center",
+                  pointerEvents: galleryImages.length >= 8 ? "none" : "auto",
                 }}
               >
+                Add Photos
+
                 <input
-                  style={{
-                    ...inputStyle,
-                    flex: 1,
-                  }}
-                  placeholder="Paste image URL..."
-                  value={urlInput}
-                  onChange={(e) => setUrlInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      addImageUrl();
-                    }
+                  type="file"
+                  multiple
+                  accept="image/*"
+                  hidden
+                  disabled={galleryImages.length >= 8}
+                  onChange={(e) => {
+                    addImages(Array.from(e.target.files));
+                    e.target.value = "";
                   }}
                 />
+              </label>
+            </div>
 
-                <button
-                  type="button"
-                  onClick={addImageUrl}
-                  style={{
-                    minHeight: isMax768 ? "42px" : undefined,
-                    width: isMax768 ? "100%" : "110px",
-                    borderRadius: "12px",
-                    border: "none",
-                    background: "#111827",
-                    color: "#ffffff",
-                    cursor: "pointer",
-                  }}
-                >
-                  Add URL
-                </button>
+            {galleryImages.length >= 8 && (
+              <div
+                role="status"
+                style={{
+                  margin: "-4px 0 14px",
+                  color: "#6b7280",
+                  fontSize: "12px",
+                  lineHeight: 1.5,
+                }}
+              >
+                Maximum of 8 photos reached. Remove a photo to add another.
               </div>
+            )}
+
+            <div
+              style={{
+                display: "flex",
+                alignItems: isMax768 ? "stretch" : undefined,
+                flexDirection: isMax768 ? "column" : "row",
+                gap: "10px",
+              }}
+            >
+              <input
+                style={{
+                  ...inputStyle,
+                  flex: 1,
+                }}
+                placeholder="Paste image URL..."
+                value={urlInput}
+                onChange={(e) => setUrlInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    addImageUrl();
+                  }
+                }}
+              />
+
+              <button
+                type="button"
+                onClick={addImageUrl}
+                style={{
+                  minHeight: isMax768 ? "42px" : undefined,
+                  width: isMax768 ? "100%" : "110px",
+                  borderRadius: "12px",
+                  border: "none",
+                  background: "#111827",
+                  color: "#ffffff",
+                  cursor: "pointer",
+                }}
+              >
+                Add URL
+              </button>
             </div>
           </div>
 
           <div
             style={{
-              marginTop: "24px",
               border: "1px solid #e5e7eb",
               borderRadius: "16px",
               padding: "20px",
+              marginTop: "20px",
             }}
           >
             <h3>Color Variants</h3>
@@ -1804,6 +1594,7 @@ function ProductForm({
                       type="button"
                       onClick={() => removeColor(index)}
                       style={{
+                        padding: "8px 12px",
                         border: "1px solid #7f7f7f",
                         borderRadius: "12px",
                         background: "#ffffff",
@@ -1928,10 +1719,11 @@ function ProductForm({
 
           <div
             style={{
-              marginTop: "24px",
               border: "1px solid #e5e7eb",
               borderRadius: "16px",
               padding: "20px",
+              marginTop: "20px",
+              marginBottom: "20px",
             }}
           >
             <h3>Variants</h3>
@@ -1999,7 +1791,8 @@ function ProductForm({
                     }
                   />
 
-                  <button
+                  <button style={{ padding: "8px 12px", border: "1px solid #7f7f7f", borderRadius: "12px", background: "#ffffff", color: "#000000", cursor: "pointer" }}
+                    type="button"
                     onClick={() =>
                       removeVariant(index)
                     }
@@ -2014,6 +1807,12 @@ function ProductForm({
               onClick={addVariant}
               style={{
                 marginTop: "16px",
+                border: "1px solid #7f7f7f",
+                borderRadius: "12px",
+                background: "#ffffff",
+                color: "#000000",
+                cursor: "pointer",
+                padding: "8px 14px",
               }}
             >
               + Add Variant
@@ -2023,16 +1822,24 @@ function ProductForm({
           <div
             style={{
               alignItems: isMax768 ? "stretch" : undefined,
-              flexDirection: isMax768 ? "column" : undefined,
-              marginTop: "24px",
+              marginBottom: "20px",
+              display: "flex",
+              flexDirection: "column",
+              gap: "10px",
             }}
           >
-            <label style={labelStyle}>
+            <label
+              style={{
+                fontSize: 14,
+                fontWeight: 700,
+                fontFamily: "Times New Roman, serif",
+                color: "#4b5563",
+              }}>
               Shown Here With
             </label>
 
             <input
-              style={inputStyle}
+              placeholder="productId1, productId2"
               value={productData.shownHereWith.join(",")}
               onChange={(e) =>
                 setProductData((prev) => ({
@@ -2043,64 +1850,23 @@ function ProductForm({
                     .filter(Boolean),
                 }))
               }
-              placeholder="productId1, productId2"
+              style={{
+                width: "100%",
+                minHeight: 48,
+                padding: "12px 14px",
+                border: "1px solid #7f7f7f",
+                borderRadius: 12,
+                background: "#ffffff",
+                color: "#111111",
+                fontSize: 15,
+                fontFamily: "Times New Roman, serif",
+                boxSizing: "border-box",
+                outline: "none",
+              }}
             />
           </div>
-
-          {/* Footer */}
-
-          <div
-            style={{
-              marginTop: "28px",
-              borderTop:
-                "1px solid #e5e7eb",
-              paddingTop: "18px",
-              display: "flex",
-              justifyContent: "flex-end",
-              gap: "12px",
-            }}
-          >
-            <button
-              onClick={onClose}
-              style={{
-                height: "42px",
-                padding: "0 20px",
-                background: "#ffffff",
-                color: "#000000",
-                border: "1px solid #7f7f7f",
-                borderRadius: "12px",
-                cursor: "pointer",
-              }}
-            >
-              Cancel
-            </button>
-
-            <button
-              onClick={saveProduct}
-              disabled={uploading}
-              style={{
-                height: "42px",
-                padding: "0 22px",
-                border: "none",
-                borderRadius: "12px",
-                background: "#111827",
-                color: "#ffffff",
-                fontWeight: 700,
-                cursor: uploading ? "not-allowed" : "pointer",
-                opacity: uploading ? 0.65 : 1,
-              }}
-            >
-              {uploading
-                ? product?.id
-                  ? "Updating Product..."
-                  : "Creating Product..."
-                : product?.id
-                  ? "Update Product"
-                  : "Create Product"}
-            </button>
-          </div>
         </div>
-      </div>
-    </div>
+      </form>
+    </AdminFormModal>
   );
 }

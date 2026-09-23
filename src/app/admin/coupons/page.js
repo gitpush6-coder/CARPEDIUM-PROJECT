@@ -12,15 +12,18 @@ import {
   serverTimestamp,
   updateDoc,
 } from "firebase/firestore";
-import { HiOutlinePlus, HiOutlinePower, HiOutlineTicket, HiOutlineTrash } from "react-icons/hi2";
+import { HiOutlinePower, HiOutlineTicket, HiOutlineTrash } from "react-icons/hi2";
 import { db } from "@/lib/firebase";
 import AdminPage from "@/components/admin/common/AdminPage";
-import AdminToolbar from "@/components/admin/common/AdminToolbar";
 import AdminSearch from "@/components/admin/common/AdminSearch";
+import AdminPrimaryButton from "@/components/admin/common/AdminPrimaryButton";
+import AdminFormModal from "@/components/admin/form/AdminFormModal";
 import EmptyState from "@/components/admin/common/EmptyState";
 import AdminBreadcrumb from "@/components/admin/common/AdminBreadcrumb";
 import LoadingState from "@/components/admin/common/LoadingState";
 import DeleteDialog from "@/components/admin/common/DeleteDialog";
+import FormRow from "@/components/admin/form/FormRow";
+import FieldColumn from "@/components/admin/form/FieldColumn";
 
 const emptyCoupon = {
   code: "",
@@ -47,6 +50,7 @@ const inputStyle = {
 export default function CouponsPage() {
   const [coupons, setCoupons] = useState([]);
   const [form, setForm] = useState(emptyCoupon);
+  const [showModal, setShowModal] = useState(false);
   const [saving, setSaving] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [loading, setLoading] = useState(true);
@@ -114,6 +118,7 @@ export default function CouponsPage() {
         updatedAt: serverTimestamp(),
       });
       setForm(emptyCoupon);
+      setShowModal(false);
     } catch (error) {
       console.error("Unable to create coupon:", error);
       alert("Unable to create coupon.");
@@ -152,32 +157,40 @@ export default function CouponsPage() {
     <AdminPage
       title="Coupons"
       description="Create and manage promotional coupons for your customers."
-      bodyStyle={{ background: "#ffffff", border: "1px solid #000000", borderRadius: "16px", padding: "24px", marginTop: "32px" }}
       actions={(
-        <>
-          <AdminBreadcrumb items={[{ label: "Admin", href: "/admin/dashboard" }, { label: "Coupons" }]} />
-          <AdminToolbar style={{ gap: "16px", justifyContent: "space-between", marginTop: "8px" }}>
-            <AdminSearch value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Search coupons..." containerStyle={{ maxWidth: "360px" }} />
-            <button type="submit" form="coupon-form" disabled={saving} style={{ height: "44px", padding: "0 18px", border: "1px solid #111111", borderRadius: "10px", background: "#111111", color: "#ffffff", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "8px" }}>
-              <HiOutlinePlus size={18} />
-              {saving ? "Saving..." : "Add Coupon"}
-            </button>
-          </AdminToolbar>
-        </>
+        <AdminBreadcrumb items={[{ label: "Admin", href: "/admin/dashboard" }, { label: "Coupons" }]} />
       )}
     >
-      <form id="coupon-form" onSubmit={createCoupon} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: "14px", marginBottom: "24px" }}>
-        <input placeholder="WELCOME10" value={form.code} onChange={(event) => setForm((prev) => ({ ...prev, code: event.target.value }))} style={inputStyle} required />
-        <select value={form.type} onChange={(event) => setForm((prev) => ({ ...prev, type: event.target.value }))} style={inputStyle}>
-          <option value="percent">Percent</option>
-          <option value="flat">Flat</option>
-        </select>
-        <input placeholder="Value" value={form.value} onChange={(event) => setForm((prev) => ({ ...prev, value: event.target.value }))} style={inputStyle} required />
-        <input placeholder="Minimum amount" value={form.minimumAmount} onChange={(event) => setForm((prev) => ({ ...prev, minimumAmount: event.target.value }))} style={inputStyle} />
-        <input placeholder="Usage limit" value={form.usageLimit} onChange={(event) => setForm((prev) => ({ ...prev, usageLimit: event.target.value }))} style={inputStyle} />
-        <input type="date" value={form.startsAt} onChange={(event) => setForm((prev) => ({ ...prev, startsAt: event.target.value }))} style={inputStyle} />
-        <input type="date" value={form.endsAt} onChange={(event) => setForm((prev) => ({ ...prev, endsAt: event.target.value }))} style={inputStyle} />
-      </form>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "16px", width: "100%", marginTop: "8px" }}>
+        <AdminSearch value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Search coupons..." />
+        <AdminPrimaryButton type="button" onClick={() => setShowModal(true)}>
+          Add Coupon
+        </AdminPrimaryButton>
+      </div>
+
+      <AdminFormModal
+        isOpen={showModal}
+        title="Add coupon"
+        submitButtonText={saving ? "Saving..." : "Add Coupon"}
+        loading={saving}
+        onSubmit={createCoupon}
+        onClose={() => setShowModal(false)}
+      >
+        <form id="coupon-form" onSubmit={createCoupon}>
+          <FormRow bottomSpace={0}>
+          <FieldColumn placeholder="WELCOME10" value={form.code} onChange={(event) => setForm((prev) => ({ ...prev, code: event.target.value }))} inputStyle={inputStyle} required />
+          <FieldColumn as="select" value={form.type} onChange={(event) => setForm((prev) => ({ ...prev, type: event.target.value }))} inputStyle={inputStyle}>
+            <option value="percent">Percent</option>
+            <option value="flat">Flat</option>
+          </FieldColumn>
+          <FieldColumn placeholder="Value" value={form.value} onChange={(event) => setForm((prev) => ({ ...prev, value: event.target.value }))} inputStyle={inputStyle} required />
+          <FieldColumn placeholder="Minimum amount" value={form.minimumAmount} onChange={(event) => setForm((prev) => ({ ...prev, minimumAmount: event.target.value }))} inputStyle={inputStyle} />
+          <FieldColumn placeholder="Usage limit" value={form.usageLimit} onChange={(event) => setForm((prev) => ({ ...prev, usageLimit: event.target.value }))} inputStyle={inputStyle} />
+          <FieldColumn type="date" value={form.startsAt} onChange={(event) => setForm((prev) => ({ ...prev, startsAt: event.target.value }))} inputStyle={inputStyle} />
+          <FieldColumn type="date" value={form.endsAt} onChange={(event) => setForm((prev) => ({ ...prev, endsAt: event.target.value }))} inputStyle={inputStyle} />
+          </FormRow>
+        </form>
+      </AdminFormModal>
 
       {loading ? (
         <LoadingState message="Loading coupons..." />

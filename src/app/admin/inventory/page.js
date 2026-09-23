@@ -5,7 +5,6 @@ import { collection, doc, onSnapshot, orderBy, query, serverTimestamp, updateDoc
 import { HiOutlineArchiveBox, HiOutlineExclamationTriangle } from "react-icons/hi2";
 import { db } from "@/lib/firebase";
 import AdminPage from "@/components/admin/common/AdminPage";
-import AdminToolbar from "@/components/admin/common/AdminToolbar";
 import AdminSearch from "@/components/admin/common/AdminSearch";
 import AdminBreadcrumb from "@/components/admin/common/AdminBreadcrumb";
 import EmptyState from "@/components/admin/common/EmptyState";
@@ -131,26 +130,24 @@ export default function InventoryPage() {
     <AdminPage
       title="Inventory"
       description="Manage your inventory. Track and update stock by product variant."
-      bodyStyle={{ background: "#ffffff", border: "1px solid #000000", borderRadius: "16px", padding: "24px", marginTop: "32px" }}
       actions={(
-        <>
-          <AdminBreadcrumb items={[{ label: "Admin", href: "/admin/dashboard" }, { label: "Inventory" }]} />
-          <AdminToolbar style={{ gap: "16px", justifyContent: "space-between", marginTop: "8px" }}>
-            <AdminSearch value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Search products..." containerStyle={{ maxWidth: "360px" }} />
-            <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", width: "auto" }}>
-              <Stat icon={<HiOutlineArchiveBox size={22} />} label="Products" value={filteredProductCount} />
-              <Stat icon={<HiOutlineExclamationTriangle size={22} />} label="Low stock" value={lowStockRows.length} />
-            </div>
-          </AdminToolbar>
-        </>
+        <AdminBreadcrumb items={[{ label: "Admin", href: "/admin/dashboard" }, { label: "Inventory" }]} />
       )}
     >
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "16px", width: "100%", marginTop: "8px" }}>
+        <AdminSearch value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Search products..." />
+        <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", width: "auto" }}>
+          <Stat icon={<HiOutlineArchiveBox size={22} />} label="Products" value={filteredProductCount} />
+          <Stat icon={<HiOutlineExclamationTriangle size={22} />} label="Low stock" value={lowStockRows.length} />
+        </div>
+      </div>
+
       {loading ? (
         <LoadingState message="Loading inventory..." />
       ) : filteredRows.length === 0 ? (
         <EmptyState title="No inventory entries" description="Products and variants will appear here as soon as they are created." icon={HiOutlineArchiveBox} />
       ) : (
-        <section style={{ border: "1px solid #111111", borderRadius: "16px", overflowX: "auto" }}>
+        <section style={{ marginTop: "24px", border: "1px solid #111111", borderRadius: "16px", overflowX: "auto" }}>
           <table style={{ width: "100%", minWidth: "900px", borderCollapse: "collapse" }}>
             <thead style={{ background: "#f5f5f5" }}>
               <tr>

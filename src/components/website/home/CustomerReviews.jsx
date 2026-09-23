@@ -6,6 +6,9 @@ import Image from "next/image";
 import { collection, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useViewportFlags } from "@/lib/useViewportFlags";
+import SiteShell from "../layout/SiteShell";
+import colors from "@/theme/colors";
+import spacing from "@/theme/spacing";
 
 const normalize = (value) => String(value || "").trim().toLowerCase();
 
@@ -136,10 +139,15 @@ function CustomerReviews() {
   );
 
   return (
-    <section>
-      <div>
-        <div style={{ height: "40px" }} />
-
+    <section
+      style={{
+        width: "100%",
+        paddingTop: spacing.lg,
+        paddingBottom: spacing.lg,
+        background: colors.background,
+      }}
+    >
+      <SiteShell>
         <div
           style={{
             height: "50px",
@@ -148,6 +156,7 @@ function CustomerReviews() {
             fontWeight: 600,
             textTransform: "uppercase",
             letterSpacing: "0.5px",
+            paddingBottom: spacing.md,
           }}
         >
           Customer Reviews
@@ -342,7 +351,7 @@ function CustomerReviews() {
         )}
 
         <div style={{ height: "60px" }} />
-      </div>
+      </SiteShell>
     </section>
   );
 }

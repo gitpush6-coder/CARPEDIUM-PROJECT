@@ -8,6 +8,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { HiOutlineChevronLeft, HiOutlineChevronRight } from "react-icons/hi2";
 import { db } from "@/lib/firebase";
 import { useViewportFlags } from "@/lib/useViewportFlags";
+import SiteShell from "../layout/SiteShell";
 import colors from "@/theme/colors";
 import radius from "@/theme/radius";
 import shadows from "@/theme/shadows";
@@ -118,22 +119,24 @@ export default function ExploreProducts() {
   return (
     <section
       style={{
-        boxSizing: "border-box",
-        paddingLeft: isMax768 ? "18px" : "40px",
-        paddingRight: isMax768 ? "18px" : "40px",
+        width: "100%",
+        paddingTop: spacing.xxl,
+        paddingBottom: spacing.lg,
+        background: colors.background,
       }}
     >
-      <div style={{ height: "40px" }} />
-
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: isMax1024 ? "1fr" : "300px 1fr",
-          gap: isMax1024 ? "36px" : "100px",
-          alignItems: "center",
-        }}
-      >
-        <div style={{ paddingTop: "8px" }}>
+      <SiteShell>
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: isMax1024 ? "1fr" : "minmax(260px, 1fr) minmax(0, 2fr)",
+            columnGap: isMax1024 ? "36px" : "72px",
+            rowGap: isMax1024 ? "36px" : "0",
+            alignItems: "center",
+            justifyContent: "space-between",
+          }}
+        >
+          <div style={{ paddingTop: "8px" }}>
           <p
             style={{
               fontSize: "15px",
@@ -220,7 +223,8 @@ export default function ExploreProducts() {
                     : isMax1024
                       ? "repeat(3, minmax(0, 1fr))"
                       : "repeat(4, minmax(0, 1fr))",
-                gap: isMax768 ? "18px" : "30px",
+                gap: isMax768 ? "22px" : "36px",
+                justifyContent: "space-between",
               }}
             >
               {visibleCards.map(({ category, product }) => {
@@ -358,7 +362,8 @@ export default function ExploreProducts() {
             </>
           )}
         </div>
-      </div>
+        </div>
+      </SiteShell>
     </section>
   );
 }

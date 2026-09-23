@@ -5,7 +5,6 @@ import { collection, doc, onSnapshot, orderBy, query, serverTimestamp, updateDoc
 import { HiOutlineArrowTopRightOnSquare, HiOutlineMagnifyingGlass, HiOutlineSwatch } from "react-icons/hi2";
 import { db } from "@/lib/firebase";
 import AdminPage from "@/components/admin/common/AdminPage";
-import AdminToolbar from "@/components/admin/common/AdminToolbar";
 import AdminSearch from "@/components/admin/common/AdminSearch";
 import AdminFilter from "@/components/admin/common/AdminFilter";
 import AdminBreadcrumb from "@/components/admin/common/AdminBreadcrumb";
@@ -69,17 +68,15 @@ export default function CustomPrinting() {
     <AdminPage
       title="Custom Printing Requests"
       description="Review uploaded designs, quote requests, and production status."
-      bodyStyle={{ background: "#ffffff", border: "1px solid #000000", borderRadius: "16px", padding: "24px", marginTop: "32px" }}
       actions={(
-        <>
-          <AdminBreadcrumb items={[{ label: "Admin", href: "/admin/dashboard" }, { label: "Custom Printing" }]} />
-          <AdminToolbar style={{ gap: "16px", justifyContent: "space-between", marginTop: "8px" }}>
-            <AdminSearch value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Search requests..." containerStyle={{ maxWidth: "360px" }} />
-            <AdminFilter options={statuses} value={activeStatus} onChange={setActiveStatus} />
-          </AdminToolbar>
-        </>
+        <AdminBreadcrumb items={[{ label: "Admin", href: "/admin/dashboard" }, { label: "Custom Printing" }]} />
       )}
     >
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "16px", width: "100%", marginTop: "8px" }}>
+        <AdminSearch value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Search requests..." />
+      </div>
+      <AdminFilter options={statuses} value={activeStatus} onChange={setActiveStatus} style={{ marginTop: "22px" }} />
+
       {visibleRequests.length === 0 ? (
         <EmptyState title="No requests found" description="Submitted custom printing quotes appear here." icon={HiOutlineSwatch} />
       ) : (

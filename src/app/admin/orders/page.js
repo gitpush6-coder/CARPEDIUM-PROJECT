@@ -12,18 +12,20 @@ import {
   serverTimestamp,
   updateDoc,
 } from "firebase/firestore";
-import { HiOutlineClipboardDocumentList, HiOutlinePlus, HiOutlineTrash } from "react-icons/hi2";
+import { HiOutlineClipboardDocumentList, HiOutlineTrash } from "react-icons/hi2";
 import { db } from "@/lib/firebase";
 import AdminPage from "@/components/admin/common/AdminPage";
-import AdminToolbar from "@/components/admin/common/AdminToolbar";
 import AdminSearch from "@/components/admin/common/AdminSearch";
+import AdminPrimaryButton from "@/components/admin/common/AdminPrimaryButton";
 import AdminFilter from "@/components/admin/common/AdminFilter";
 import AdminTable from "@/components/admin/common/AdminTable";
-import AdminModal from "@/components/admin/common/AdminModal";
+import AdminFormModal from "@/components/admin/form/AdminFormModal";
 import EmptyState from "@/components/admin/common/EmptyState";
 import LoadingState from "@/components/admin/common/LoadingState";
 import AdminBreadcrumb from "@/components/admin/common/AdminBreadcrumb";
 import DeleteDialog from "@/components/admin/common/DeleteDialog";
+import FormRow from "@/components/admin/form/FormRow";
+import FieldColumn from "@/components/admin/form/FieldColumn";
 
 const statuses = ["All", "Confirmed", "Packed", "Shipped", "Delivered", "Cancelled"];
 
@@ -160,26 +162,18 @@ export default function OrdersPage() {
     <AdminPage
       title="Orders"
       description="View, search, create and update customer orders."
-      bodyStyle={{ background: "#ffffff", border: "1px solid #000000", borderRadius: "16px", padding: "24px", marginTop: "32px" }}
       actions={<AdminBreadcrumb items={[{ label: "Admin", href: "/admin/dashboard" }, { label: "Orders" }]} />}
     >
-      <AdminToolbar style={{ gap: "16px", justifyContent: "space-between", marginTop: "8px" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "16px", width: "100%", marginTop: "8px" }}>
         <AdminSearch
           value={searchTerm}
           onChange={(event) => setSearchTerm(event.target.value)}
           placeholder="Search by order code, customer, product..."
-          containerStyle={{ flex: 1, minWidth: "260px" }}
-          inputStyle={{ ...inputStyle, paddingLeft: "42px" }}
         />
-        <button
-          type="button"
-          onClick={() => setShowModal(true)}
-          style={{ height: "42px", padding: "0 18px", border: "1px solid #111111", borderRadius: "10px", background: "#111111", color: "#ffffff", display: "inline-flex", alignItems: "center", gap: "8px" }}
-        >
-          <HiOutlinePlus size={18} />
+        <AdminPrimaryButton onClick={() => setShowModal(true)}>
           Add Order
-        </button>
-      </AdminToolbar>
+        </AdminPrimaryButton>
+      </div>
 
       <AdminFilter options={statuses} value={activeStatus} onChange={setActiveStatus} style={{ marginTop: "22px" }} />
 
@@ -217,51 +211,49 @@ export default function OrdersPage() {
         </AdminTable>
       )}
 
-      <AdminModal
+      <AdminFormModal
         isOpen={showModal}
         title="Create order"
+        submitButtonText={saving ? "Saving..." : "Create order"}
+        loading={saving}
+        onSubmit={handleSubmit}
         onClose={() => setShowModal(false)}
-        bodyStyle={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "16px" }}
-        footer={(
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px" }}>
-            <button type="button" onClick={() => setShowModal(false)} style={{ height: "40px", padding: "0 18px", border: "1px solid #111111", background: "#ffffff" }}>
-              Cancel
-            </button>
-            <button type="submit" form="order-form" disabled={saving} style={{ height: "40px", padding: "0 18px", border: "none", background: "#111111", color: "#ffffff" }}>
-              {saving ? "Saving..." : "Create order"}
-            </button>
-          </div>
-        )}
       >
         <form id="order-form" onSubmit={handleSubmit}>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "16px" }}>
+          <FormRow bottomSpace={0}>
             {[
-              ["orderCode", "Order code"],
-              ["customerName", "Customer name"],
-              ["customerEmail", "Customer email"],
-              ["customerPhone", "Customer phone"],
-              ["productName", "Product"],
-              ["quantity", "Quantity"],
-              ["amount", "Amount"],
-            ].map(([name, label]) => (
-              <label key={name} style={{ display: "grid", gap: "8px" }}>
-                <span>{label}</span>
-                <input value={form[name]} onChange={(event) => setForm((prev) => ({ ...prev, [name]: event.target.value }))} style={inputStyle} required={name !== "orderCode"} />
-              </label>
+              ["orderCode", "Order code", "SC-12345"],
+              ["customerName", "Customer name", "John Doe"],
+              ["customerEmail", "Customer email", "john@example.com"],
+              ["customerPhone", "Customer phone", "9876543210"],
+              ["productName", "Product", "Printed Mug"],
+              ["quantity", "Quantity", "1"],
+              ["amount", "Amount", "499"],
+            ].map(([name, label, example]) => (
+              <FieldColumn key={name}
+                label={label}
+                name={name}
+                value={form[name]}
+                onChange={(event) => setForm((prev) => ({ ...prev, [name]: event.target.value }))}
+                inputStyle={inputStyle}
+                required={name !== "orderCode"}
+                placeholder={example}
+              />
             ))}
-            <label style={{ display: "grid", gap: "8px" }}>
-              <span>Status</span>
-              <select value={form.status} onChange={(event) => setForm((prev) => ({ ...prev, status: event.target.value }))} style={inputStyle}>
-                {statuses.filter((status) => status !== "All").map((status) => <option key={status}>{status}</option>)}
-              </select>
-            </label>
-            <label style={{ display: "grid", gap: "8px", gridColumn: "1 / -1" }}>
-              <span>Delivery address</span>
-              <textarea value={form.address} onChange={(event) => setForm((prev) => ({ ...prev, address: event.target.value }))} rows={4} style={{ ...inputStyle, height: "auto", padding: "12px" }} required />
-            </label>
-          </div>
+            <FieldColumn label="Status" as="select" value={form.status} onChange={(event) => setForm((prev) => ({ ...prev, status: event.target.value }))} inputStyle={inputStyle}>
+              {statuses.filter((status) => status !== "All").map((status) => <option key={status}>{status}</option>)}
+            </FieldColumn>
+            <FieldColumn
+              label="Delivery address" as="textarea"
+              placeholder="123, House/Apartment, Main Street, City, Pincode"
+              value={form.address}
+              onChange={(event) => setForm((prev) => ({ ...prev, address: event.target.value }))}
+              inputStyle={{ ...inputStyle, height: "auto", padding: "12px" }}
+              required
+            />
+          </FormRow>
         </form>
-      </AdminModal>
+      </AdminFormModal>
 
       <DeleteDialog
         isOpen={deleteDialogOpen}

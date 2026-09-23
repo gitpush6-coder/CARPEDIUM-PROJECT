@@ -1,25 +1,30 @@
 "use client";
 
 import { useViewportFlags } from "@/lib/useViewportFlags";
+import spacing from "@/theme/spacing";
 
 export default function SiteShell({ children, nav = false }) {
   const { isMax1024, isMax768, isMax480 } = useViewportFlags();
 
-  const width = isMax480
-    ? "calc(100% - 24px)"
+  const horizontalPadding = isMax480
+    ? spacing.sm
     : isMax768
-      ? "calc(100% - 32px)"
+      ? spacing.md
       : isMax1024
-        ? "calc(100% - 48px)"
+        ? spacing.lg
         : nav
-          ? "calc(100% - 180px)"
-          : "calc(100% - 150px)";
+          ? "90px"
+          : "75px";
 
   return (
     <div
       style={{
-        width,
+        width: "100%",
         maxWidth: "1720px",
+        margin: "0 auto",
+        paddingLeft: horizontalPadding,
+        paddingRight: horizontalPadding,
+        boxSizing: "border-box",
       }}
     >
       {children}

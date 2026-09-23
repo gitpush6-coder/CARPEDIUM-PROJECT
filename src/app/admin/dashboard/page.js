@@ -147,24 +147,13 @@ export default function DashboardPage() {
     <AdminPage
       title="Dashboard"
       description="Live overview - orders, inquiries, messages and uploads update in real time."
-      pageStyle={{
-        minHeight: "auto",
-        background: "#ffffff",
-        color: "#333333",
-        fontFamily: "Times New Roman, serif",
-      }}
-      headerStyle={{ marginBottom: "12px" }}
-      contentStyle={{ marginBottom: "16px" }}
-      actions={(
-        <AdminBreadcrumb items={[{ label: "Admin", href: "/admin/dashboard" }, { label: "Dashboard" }]} />
-      )}
+      actions={(<AdminBreadcrumb items={[{ label: "Admin", href: "/admin/dashboard" }, { label: "Dashboard" }]} />)}
     >
       <div
         style={{
           display: "grid",
           gridTemplateColumns: "repeat(4, 1fr)",
           gap: "24px",
-          marginTop: "32px",
         }}
       >
         {stats.map((item) => {

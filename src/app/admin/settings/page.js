@@ -6,6 +6,8 @@ import { db } from "@/lib/firebase";
 import AdminPage from "@/components/admin/common/AdminPage";
 import AdminBreadcrumb from "@/components/admin/common/AdminBreadcrumb";
 import LoadingState from "@/components/admin/common/LoadingState";
+import FormRow from "@/components/admin/form/FormRow";
+import FieldColumn from "@/components/admin/form/FieldColumn";
 
 const inputStyle = {
   width: "100%",
@@ -73,7 +75,6 @@ export default function Settings() {
     <AdminPage
       title="Settings"
       description="Manage store-level contact and checkout configuration."
-      bodyStyle={{ marginTop: "24px" }}
       actions={(
         <AdminBreadcrumb items={[{ label: "Admin", href: "/admin/dashboard" }, { label: "Settings" }]} />
       )}
@@ -81,12 +82,14 @@ export default function Settings() {
       {loading ? (
         <LoadingState message="Loading settings..." />
       ) : (
-        <form onSubmit={saveSettings} style={{ maxWidth: "760px", border: "1px solid #111111", borderRadius: "16px", padding: "24px", display: "grid", gap: "16px" }}>
-          <input placeholder="Store name" value={form.storeName} onChange={(event) => setForm((prev) => ({ ...prev, storeName: event.target.value }))} style={inputStyle} />
-          <input type="email" placeholder="Support email" value={form.supportEmail} onChange={(event) => setForm((prev) => ({ ...prev, supportEmail: event.target.value }))} style={inputStyle} />
-          <input placeholder="Support phone" value={form.supportPhone} onChange={(event) => setForm((prev) => ({ ...prev, supportPhone: event.target.value }))} style={inputStyle} />
-          <input placeholder="WhatsApp number with country code" value={form.whatsappNumber} onChange={(event) => setForm((prev) => ({ ...prev, whatsappNumber: event.target.value }))} style={inputStyle} />
-          <input type="number" placeholder="Free shipping threshold" value={form.freeShippingThreshold} onChange={(event) => setForm((prev) => ({ ...prev, freeShippingThreshold: event.target.value }))} style={inputStyle} />
+        <form onSubmit={saveSettings} style={{ maxWidth: "760px", border: "1px solid #111111", borderRadius: "16px", padding: "24px" }}>
+          <FormRow bottomSpace={16}>
+          <FieldColumn placeholder="Store name" value={form.storeName} onChange={(event) => setForm((prev) => ({ ...prev, storeName: event.target.value }))} inputStyle={inputStyle} />
+          <FieldColumn type="email" placeholder="Support email" value={form.supportEmail} onChange={(event) => setForm((prev) => ({ ...prev, supportEmail: event.target.value }))} inputStyle={inputStyle} />
+          <FieldColumn placeholder="Support phone" value={form.supportPhone} onChange={(event) => setForm((prev) => ({ ...prev, supportPhone: event.target.value }))} inputStyle={inputStyle} />
+          <FieldColumn placeholder="WhatsApp number with country code" value={form.whatsappNumber} onChange={(event) => setForm((prev) => ({ ...prev, whatsappNumber: event.target.value }))} inputStyle={inputStyle} />
+          <FieldColumn type="number" placeholder="Free shipping threshold" value={form.freeShippingThreshold} onChange={(event) => setForm((prev) => ({ ...prev, freeShippingThreshold: event.target.value }))} inputStyle={inputStyle} />
+          </FormRow>
           <label style={{ display: "flex", gap: "10px", alignItems: "center" }}>
             <input type="checkbox" checked={form.maintenanceMode} onChange={(event) => setForm((prev) => ({ ...prev, maintenanceMode: event.target.checked }))} />
             Maintenance mode

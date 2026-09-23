@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef, useCallback } from "react";
 import {
   HiOutlinePlus,
   HiOutlineTrash,
@@ -16,62 +16,66 @@ import { adminAuth, db, userManagementAuth } from "@/lib/firebase";
 import { createUserWithEmailAndPassword, signOut, updateProfile } from "firebase/auth";
 import { doc, setDoc, serverTimestamp, collection, query, where, getDocs, deleteDoc } from "firebase/firestore";
 import AdminPage from "@/components/admin/common/AdminPage";
-import AdminToolbar from "@/components/admin/common/AdminToolbar";
 import AdminSearch from "@/components/admin/common/AdminSearch";
+import AdminPrimaryButton from "@/components/admin/common/AdminPrimaryButton";
+import AdminFormModal from "@/components/admin/form/AdminFormModal";
 import AdminTable from "@/components/admin/common/AdminTable";
 import EmptyState from "@/components/admin/common/EmptyState";
 import LoadingState from "@/components/admin/common/LoadingState";
 import AdminBreadcrumb from "@/components/admin/common/AdminBreadcrumb";
 import DeleteDialog from "@/components/admin/common/DeleteDialog";
+import { useViewportFlags } from "@/lib/useViewportFlags";
 
 export default function CustomersPage() {
   const [customers, setCustomers] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [customerLoading, setCustomerLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [pendingDeleteId, setPendingDeleteId] = useState(null);
 
-  useEffect(() => {
-    let cancelled = false;
+  const isMounted = useRef(true);
 
-    const loadCustomers = async () => {
-      try {
-        const q = query(collection(db, "users"), where("role", "==", "USER"));
-        const querySnapshot = await getDocs(q);
+  const fetchCustomers = useCallback(async () => {
+    setLoading(true);
+    try {
+      const q = query(collection(db, "users"), where("role", "==", "USER"));
+      const querySnapshot = await getDocs(q);
 
-        if (cancelled) return;
+      const customersData = querySnapshot.docs.map((docItem) => {
+        const data = docItem.data();
+        return {
+          id: docItem.id,
+          name: `${data.firstName || ""} ${data.lastName || ""}`.trim(),
+          email: data.email || "",
+          phone: data.phone || data.contactNumber || "",
+          address: data.address || "",
+          city: data.city || "",
+          orders: 0,
+          spent: "₹0",
+        };
+      });
 
-        const customersData = querySnapshot.docs.map((docItem) => {
-          const data = docItem.data();
-          return {
-            id: docItem.id,
-            name: `${data.firstName || ""} ${data.lastName || ""}`.trim(),
-            email: data.email || "",
-            phone: data.phone || data.contactNumber || "",
-            address: data.address || "",
-            city: data.city || "",
-            orders: 0,
-            spent: "₹0",
-          };
-        });
-
-        setCustomers(customersData);
-      } catch (error) {
-        console.error("Unable to load customers:", error);
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
-      }
-    };
-
-    loadCustomers();
-
-    return () => {
-      cancelled = true;
-    };
+      if (isMounted.current) setCustomers(customersData);
+    } catch (error) {
+      console.error("Unable to load customers:", error);
+    } finally {
+      if (isMounted.current) setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    isMounted.current = true;
+    // Defer fetch to avoid calling setState synchronously inside the effect
+    const t = setTimeout(() => {
+      if (isMounted.current) fetchCustomers();
+    }, 0);
+    return () => {
+      clearTimeout(t);
+      isMounted.current = false;
+    };
+  }, [fetchCustomers]);
 
   const filteredCustomers = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
@@ -90,6 +94,8 @@ export default function CustomersPage() {
     setPendingDeleteId(id);
     setDeleteDialogOpen(true);
   };
+
+  
 
   const confirmDelete = async () => {
     if (!pendingDeleteId) return;
@@ -132,35 +138,36 @@ export default function CustomersPage() {
     <AdminPage
       title="Customers"
       description="Buyers across all orders & campaigns."
-      bodyStyle={{ background: "#ffffff", border: "1px solid #000000", borderRadius: "16px", padding: "24px", marginTop: "32px" }}
       actions={(
-        <>
-          <AdminBreadcrumb items={[{ label: "Admin", href: "/admin/dashboard" }, { label: "Customers" }]} />
-          <AdminToolbar style={{ gap: "24px", justifyContent: "space-between", marginTop: "8px" }}>
-            <AdminSearch
-              value={searchTerm}
-              onChange={(event) => setSearchTerm(event.target.value)}
-              placeholder="Search by name, email, address, city..."
-              containerStyle={{ maxWidth: "100%" }}
-            />
-            <button type="button" onClick={() => setShowModal(true)} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "8px", borderRadius: "16px", background: "#f5f5f5", color: "#000000", padding: "12px 22px", fontSize: "16px", fontWeight: 600, border: "1px solid #7f7f7f", cursor: "pointer", transition: "all 0.2s ease" }} onMouseEnter={(e) => { e.currentTarget.style.background = "#000000"; e.currentTarget.style.color = "#ffffff"; }} onMouseLeave={(e) => { e.currentTarget.style.background = "#f5f5f5"; e.currentTarget.style.color = "#000000"; }}>
-              <HiOutlinePlus size={18} color="inherit" />
-              Add Customer
-            </button>
-          </AdminToolbar>
-        </>
+        <AdminBreadcrumb items={[{ label: "Admin", href: "/admin/dashboard" }, { label: "Customers" }]} />
       )}
     >
-      <div style={{ marginTop: "24px", color: "#7f7f7f", fontSize: "14px", fontWeight: 500 }}>
-        Total: {filteredCustomers.length}
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "16px", width: "100%", marginTop: "8px" }}>
+        <AdminSearch
+          value={searchTerm}
+          onChange={(event) => setSearchTerm(event.target.value)}
+          placeholder="Search by name, email, address, city..."
+        />
+        <AdminPrimaryButton type="button" onClick={() => setShowModal(true)}>
+          Add Customer
+        </AdminPrimaryButton>
       </div>
+
+      {/* <div style={{ marginTop: "24px", color: "#7f7f7f", fontSize: "14px", fontWeight: 500 }}>
+        Total: {filteredCustomers.length}
+      </div> */}
 
       {loading ? (
         <LoadingState message="Loading customers..." />
       ) : filteredCustomers.length === 0 ? (
         <EmptyState title="No customers found" description="Try a different search term or add a customer manually." icon={HiOutlineUsers} />
       ) : (
-        <AdminTable headers={["CUSTOMER", "CONTACT", "ADDRESS", "ORDERS", "SPENT", "ACTIONS"]} containerStyle={{ borderRadius: "16px", border: "1px solid #7f7f7f", marginTop: "24px" }} theadStyle={{ background: "#f5f5f5", color: "#000000", textAlign: "left", fontSize: "14px", fontWeight: 700, letterSpacing: "0.1em", borderBottom: "1px solid #7f7f7f" }}>
+        <AdminTable
+          headers={["CUSTOMER", "CONTACT", "ADDRESS", "ORDERS", "SPENT", "ACTIONS"]}
+          containerStyle={{ borderRadius: "16px", border: "1px solid #7f7f7f", marginTop: "24px" }}
+          theadStyle={{ background: "#f5f5f5", color: "#000000", textAlign: "left", fontSize: "14px", fontWeight: 700, letterSpacing: "0.1em", borderBottom: "1px solid #7f7f7f" }}
+          thStyle={{ padding: "16px 20px" }}
+        >
           {filteredCustomers.map((customer) => (
             <tr key={customer.id} style={{ borderBottom: "1px solid #f3f4f6" }}>
               <td style={{ padding: "16px 20px" }}>
@@ -198,9 +205,10 @@ export default function CustomersPage() {
 
       {showModal && (
         <CustomerForm
-          open={showModal}
           onClose={() => setShowModal(false)}
           onSuccess={fetchCustomers}
+          loading={customerLoading}
+          setLoading={setCustomerLoading}
         />
       )}
 
@@ -219,9 +227,9 @@ export default function CustomersPage() {
   );
 }
 
-function CustomerForm({ open = true, onClose = () => { }, onSuccess = () => { } }) {
+function CustomerForm({ onClose = () => {}, onSuccess = () => {}, loading = false, setLoading = () => {} }) {
+  const { isMax768 } = useViewportFlags();
   const [passwordVisible, setPasswordVisible] = useState(false);
-  const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
 
   const [formData, setFormData] = useState({
@@ -235,8 +243,6 @@ function CustomerForm({ open = true, onClose = () => { }, onSuccess = () => { } 
     pincode: "",
     newsletter: true,
   });
-
-  if (!open) return null;
 
   // Helper function to capitalize first letter
   const capitalizeFirstLetter = (str) => {
@@ -510,51 +516,19 @@ function CustomerForm({ open = true, onClose = () => { }, onSuccess = () => { } 
   };
 
   return (
-    <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        background: "rgba(17, 24, 39, 0.35)",
-        display: "flex",
-        justifyContent: "center",
-        alignItems: "center",
-        zIndex: 9999,
-        padding: "24px",
-      }}
+    <AdminFormModal
+      isOpen
+      title="Add customer"
+      submitButtonText={loading ? "Creating..." : "Create customer"}
+      loading={loading}
+      formId="customer-form"
+      onClose={onClose}
     >
-      <div
-        style={{
-          width: "700px",
-          maxWidth: "100%",
-          maxHeight: "92vh",
-          overflowY: "auto",
-          background: "#ffffff",
-          borderRadius: "20px",
-          border: "1px solid #7f7f7f",
-          boxShadow: "0 18px 60px rgba(0, 0, 0, 0.14)",
-          color: "#000000",
-          fontFamily: "Times New Roman, serif",
-        }}
-      >
-        <div
-          style={{
-            padding: "20px 28px",
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            borderBottom: "1px solid #e5e7eb",
-          }}
-        >
-          <h2 style={{ margin: 0, fontSize: "18px", fontWeight: 700 }}>Add new customer</h2>
-          <button onClick={onClose} style={{ background: "transparent", border: "none", color: "#000000", cursor: "pointer" }}>
-            <HiOutlineXMark size={22} />
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} style={{ padding: "24px" }}>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "20px 16px" }}>
-            <div>
-              <label style={labelStyle}>First Name</label>
+      <form id="customer-form" onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", minHeight: "100%" }}>
+        <div style={{ flex: 1, overflowY: "auto", overflowX: "hidden" }}>
+          <div style={{ display: "grid", gridTemplateColumns: isMax768 ? "1fr" : "1fr 1fr", gap: "20px 16px" }}>
+          <div>
+            <label style={labelStyle}>First Name</label>
               <input
                 type="text"
                 name="firstName"
@@ -577,7 +551,7 @@ function CustomerForm({ open = true, onClose = () => { }, onSuccess = () => { } 
                 required
               />
             </div>
-            <div style={{ gridColumn: "1 / span 2" }}>
+            <div>
               <label style={labelStyle}>Phone</label>
               <input
                 type="text"
@@ -600,7 +574,7 @@ function CustomerForm({ open = true, onClose = () => { }, onSuccess = () => { } 
                 </p>
               )}
             </div>
-            <div style={{ gridColumn: "1 / span 2" }}>
+            <div>
               <label style={labelStyle}>Email</label>
               <input
                 type="email"
@@ -701,7 +675,7 @@ function CustomerForm({ open = true, onClose = () => { }, onSuccess = () => { } 
                 name="address"
                 value={formData.address}
                 onChange={handleChange}
-                rows={2}
+                rows={1}
                 placeholder="Enter complete address"
                 style={{
                   width: "100%",
@@ -718,43 +692,8 @@ function CustomerForm({ open = true, onClose = () => { }, onSuccess = () => { } 
               />
             </div>
           </div>
-
-          <div style={{ marginTop: "28px", borderTop: "1px solid #e5e7eb", paddingTop: "18px", display: "flex", justifyContent: "flex-end", gap: "12px" }}>
-            <button
-              type="button"
-              onClick={onClose}
-              style={{
-                height: "42px",
-                padding: "0 20px",
-                background: "#ffffff",
-                color: "#000000",
-                border: "1px solid #7f7f7f",
-                borderRadius: "12px",
-                cursor: "pointer",
-              }}
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={loading}
-              style={{
-                height: "42px",
-                padding: "0 22px",
-                border: "none",
-                borderRadius: "12px",
-                background: "#111827",
-                color: "#ffffff",
-                fontWeight: 700,
-                cursor: loading ? "not-allowed" : "pointer",
-                opacity: loading ? 0.7 : 1,
-              }}
-            >
-              {loading ? "Creating..." : "Create customer"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        </div>
+      </form>
+    </AdminFormModal>
   );
 }

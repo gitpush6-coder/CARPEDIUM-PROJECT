@@ -13,15 +13,18 @@ import {
   serverTimestamp,
   updateDoc,
 } from "firebase/firestore";
-import { HiOutlinePhoto, HiOutlinePlus, HiOutlineTrash } from "react-icons/hi2";
+import { HiOutlinePhoto, HiOutlineTrash } from "react-icons/hi2";
 import { db } from "@/lib/firebase";
 import AdminPage from "@/components/admin/common/AdminPage";
-import AdminToolbar from "@/components/admin/common/AdminToolbar";
 import AdminSearch from "@/components/admin/common/AdminSearch";
+import AdminPrimaryButton from "@/components/admin/common/AdminPrimaryButton";
 import AdminBreadcrumb from "@/components/admin/common/AdminBreadcrumb";
+import AdminFormModal from "@/components/admin/form/AdminFormModal";
 import EmptyState from "@/components/admin/common/EmptyState";
 import LoadingState from "@/components/admin/common/LoadingState";
 import DeleteDialog from "@/components/admin/common/DeleteDialog";
+import FormRow from "@/components/admin/form/FormRow";
+import FieldColumn from "@/components/admin/form/FieldColumn";
 
 const emptyBanner = {
   title: "",
@@ -46,6 +49,7 @@ const inputStyle = {
 export default function BannersPage() {
   const [banners, setBanners] = useState([]);
   const [form, setForm] = useState(emptyBanner);
+  const [showModal, setShowModal] = useState(false);
   const [saving, setSaving] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [loading, setLoading] = useState(true);
@@ -91,6 +95,7 @@ export default function BannersPage() {
         updatedAt: serverTimestamp(),
       });
       setForm(emptyBanner);
+      setShowModal(false);
     } catch (error) {
       console.error("Unable to create banner:", error);
       alert("Unable to create banner.");
@@ -129,31 +134,39 @@ export default function BannersPage() {
     <AdminPage
       title="Banners"
       description="Manage campaign images and links for storefront placements."
-      bodyStyle={{ background: "#ffffff", border: "1px solid #000000", borderRadius: "16px", padding: "24px", marginTop: "32px" }}
       actions={(
-        <>
-          <AdminBreadcrumb items={[{ label: "Admin", href: "/admin/dashboard" }, { label: "Banners" }]} />
-          <AdminToolbar style={{ gap: "16px", justifyContent: "space-between", marginTop: "8px" }}>
-            <AdminSearch value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Search banners..." containerStyle={{ maxWidth: "360px" }} />
-            <button type="submit" form="banner-form" disabled={saving} style={{ height: "44px", padding: "0 18px", border: "1px solid #111111", borderRadius: "10px", background: "#111111", color: "#ffffff", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "8px" }}>
-              <HiOutlinePlus size={18} />
-              {saving ? "Saving..." : "Add Banner"}
-            </button>
-          </AdminToolbar>
-        </>
+        <AdminBreadcrumb items={[{ label: "Admin", href: "/admin/dashboard" }, { label: "Banners" }]} />
       )}
     >
-      <form id="banner-form" onSubmit={createBanner} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "14px", marginBottom: "24px" }}>
-        <input placeholder="Title" value={form.title} onChange={(event) => setForm((prev) => ({ ...prev, title: event.target.value }))} style={inputStyle} required />
-        <input placeholder="Subtitle" value={form.subtitle} onChange={(event) => setForm((prev) => ({ ...prev, subtitle: event.target.value }))} style={inputStyle} />
-        <input placeholder="Image URL" value={form.imageUrl} onChange={(event) => setForm((prev) => ({ ...prev, imageUrl: event.target.value }))} style={inputStyle} required />
-        <input placeholder="/products" value={form.linkUrl} onChange={(event) => setForm((prev) => ({ ...prev, linkUrl: event.target.value }))} style={inputStyle} />
-        <select value={form.position} onChange={(event) => setForm((prev) => ({ ...prev, position: event.target.value }))} style={inputStyle}>
-          <option value="home">Home</option>
-          <option value="products">Products</option>
-          <option value="header">Header</option>
-        </select>
-      </form>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "16px", width: "100%", marginTop: "8px" }}>
+        <AdminSearch value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Search banners..." />
+        <AdminPrimaryButton type="button" onClick={() => setShowModal(true)}>
+          Add Banner
+        </AdminPrimaryButton>
+      </div>
+
+      <AdminFormModal
+        isOpen={showModal}
+        title="Add banner"
+        submitButtonText={saving ? "Saving..." : "Add Banner"}
+        loading={saving}
+        onSubmit={createBanner}
+        onClose={() => setShowModal(false)}
+      >
+        <form id="banner-form" onSubmit={createBanner}>
+          <FormRow bottomSpace={0}>
+          <FieldColumn placeholder="Title" value={form.title} onChange={(event) => setForm((prev) => ({ ...prev, title: event.target.value }))} inputStyle={inputStyle} required />
+          <FieldColumn placeholder="Subtitle" value={form.subtitle} onChange={(event) => setForm((prev) => ({ ...prev, subtitle: event.target.value }))} inputStyle={inputStyle} />
+          <FieldColumn placeholder="Image URL" value={form.imageUrl} onChange={(event) => setForm((prev) => ({ ...prev, imageUrl: event.target.value }))} inputStyle={inputStyle} required />
+          <FieldColumn placeholder="/products" value={form.linkUrl} onChange={(event) => setForm((prev) => ({ ...prev, linkUrl: event.target.value }))} inputStyle={inputStyle} />
+          <FieldColumn as="select" value={form.position} onChange={(event) => setForm((prev) => ({ ...prev, position: event.target.value }))} inputStyle={inputStyle}>
+            <option value="home">Home</option>
+            <option value="products">Products</option>
+            <option value="header">Header</option>
+          </FieldColumn>
+          </FormRow>
+        </form>
+      </AdminFormModal>
 
       {loading ? (
         <LoadingState message="Loading banners..." />

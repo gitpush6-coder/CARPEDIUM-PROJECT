@@ -5,7 +5,7 @@ export default function WebsiteLayout({ children }) {
   return (
     <>
       <Header />
-      <div style={{ paddingTop: "112px" }}>{children}</div>
+      <div>{children}</div>
       <Footer />
     </>
   );

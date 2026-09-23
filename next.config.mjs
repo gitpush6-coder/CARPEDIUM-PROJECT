@@ -18,13 +18,6 @@ const nextConfig = {
     formats: ["image/avif", "image/webp"],
     unoptimized: true,
   },
-  experimental: {
-    optimizePackageImports: [
-      "lucide-react",
-      "react-icons",
-      "framer-motion",
-    ],
-  },
   async headers() {
     return [
       {
@@ -36,10 +29,6 @@ const nextConfig = {
           { key: "X-XSS-Protection", value: "1; mode=block" },
           { key: "Permissions-Policy", value: "geolocation=(), microphone=(), camera=()" },
         ],
-      },
-      {
-        source: "/_next/static/(.*)",
-        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
       },
       {
         source: "/images/(.*)",

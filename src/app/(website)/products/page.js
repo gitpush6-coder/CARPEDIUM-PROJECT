@@ -37,11 +37,11 @@ export default async function ProductsPage({ searchParams }) {
   const searchQuery = resolvedSearchParams?.search || "";
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
+    <>
       <HomeBanner page="products" />
-      <main style={{ flex: 1 }}>
+      <main>
         <ProductsGrid selectedCategoryValue={selectedCategoryValue} searchQuery={searchQuery} />
       </main>
-    </div>
+    </>
   );
 }

@@ -58,7 +58,6 @@ export default function Reports() {
     <AdminPage
       title="Reports"
       description="Live operational summary generated from Firestore orders, products, and customers."
-      bodyStyle={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "16px", marginTop: "24px" }}
       actions={(
         <AdminBreadcrumb items={[{ label: "Admin", href: "/admin/dashboard" }, { label: "Reports" }]} />
       )}
@@ -67,7 +66,7 @@ export default function Reports() {
         <LoadingState message="Loading reports..." />
       ) : (
         cards.map(([label, value]) => (
-          <article key={label} style={{ border: "1px solid #111111", borderRadius: "12px", padding: "20px" }}>
+          <article key={label} style={{ border: "1px solid #111111", borderRadius: "12px", padding: "20px", marginBottom: "20px" }}>
             <p style={{ margin: "0 0 10px", color: "#666666", textTransform: "uppercase", fontSize: "12px", letterSpacing: "0.08em" }}>{label}</p>
             <strong style={{ fontSize: "28px" }}>{value}</strong>
           </article>
