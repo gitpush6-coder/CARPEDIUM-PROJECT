@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 750" fill="none">
+  <rect width="600" height="750" fill="#F4F4F5"/>
+  <path d="M165 390C165 275 225 225 300 225C375 225 435 275 435 390H165Z" fill="#18181B"/>
+  <path d="M165 390C240 420 390 420 485 450C445 470 300 475 165 420V390Z" fill="#09090B"/>
+  <rect x="255" y="285" width="90" height="60" stroke="#52525B" stroke-dasharray="6 4" stroke-width="1.5"/>
+  <text x="300" y="319" text-anchor="middle" fill="#A1A1AA" font-family="Arial, sans-serif" font-size="10" letter-spacing="3">CROWN ZONE</text>
+  <text x="300" y="675" text-anchor="middle" fill="#71717A" font-family="Arial, sans-serif" font-size="12" letter-spacing="4">STRUCTURED TWILL CAP</text>
+</svg>

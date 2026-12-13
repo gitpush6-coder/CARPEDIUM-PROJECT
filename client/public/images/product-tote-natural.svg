@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 750" fill="none">
+  <rect width="600" height="750" fill="#F5F5F4"/>
+  <path d="M235 245V175C235 135 365 135 365 175V245" stroke="#D6D3D1" stroke-width="14" stroke-linecap="round"/>
+  <rect x="175" y="245" width="250" height="320" fill="#EAE6DF" stroke="#D6D3D1" stroke-width="3"/>
+  <rect x="225" y="320" width="150" height="165" stroke="#A8A29E" stroke-dasharray="6 4" stroke-width="1.5"/>
+  <text x="300" y="405" text-anchor="middle" fill="#78716C" font-family="Arial, sans-serif" font-size="11" letter-spacing="3">12" X 14" PRINT</text>
+  <text x="300" y="675" text-anchor="middle" fill="#78716C" font-family="Arial, sans-serif" font-size="12" letter-spacing="4">16 OZ CANVAS TOTE</text>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 750" fill="none">
+  <rect width="600" height="750" fill="#F5F5F4"/>
+  <path d="M225 140C225 105 375 105 375 140L425 180L485 330L425 360L395 270V595H205V270L175 360L115 330L175 180L225 140Z" fill="#E7E5E4" stroke="#D6D3D1" stroke-width="3"/>
+  <path d="M235 450H365L380 545H220L235 450Z" fill="#DDDAD6" stroke="#C7C2BC" stroke-width="2"/>
+  <rect x="250" y="275" width="100" height="120" stroke="#A8A29E" stroke-dasharray="6 4" stroke-width="1.5"/>
+  <text x="300" y="338" text-anchor="middle" fill="#78716C" font-family="Arial, sans-serif" font-size="11" letter-spacing="3">420 GSM</text>
+  <text x="300" y="675" text-anchor="middle" fill="#78716C" font-family="Arial, sans-serif" font-size="12" letter-spacing="4">STUDIO FLEECE HOODIE</text>
+</svg>

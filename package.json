@@ -1,48 +1,22 @@
 {
   "name": "carpe-diem",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
+  "description": "CARPE DIEM — Custom Printing & Personalized E-commerce Platform (MERN Stack)",
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "eslint",
-    "test": "vitest",
-    "test:unit": "vitest src",
-    "test:api": "vitest src/app/api",
-    "test:components": "vitest src/components",
-    "test:e2e": "playwright test",
-    "test:e2e:headed": "playwright test --headed",
-    "test:all": "npm run test:unit && npm run test:e2e"
-  },
-  "dependencies": {
-    "@fontsource/cormorant-garamond": "^5.2.11",
-    "@fontsource/inter": "^5.2.8",
-    "axios": "^1.16.1",
-    "cloudinary": "^2.10.0",
-    "firebase": "^12.15.0",
-    "firebase-admin": "^14.1.0",
-    "framer-motion": "^12.42.2",
-    "lucide-react": "^1.23.0",
-    "next": "16.2.10",
-    "razorpay": "^2.9.6",
-    "react": "19.2.4",
-    "react-dom": "19.2.4",
-    "react-hot-toast": "^2.6.0",
-    "react-icons": "^5.7.0",
-    "zod": "^4.4.3"
+    "dev": "concurrently --kill-others -n CLIENT,SERVER -c cyan,magenta \"npm run dev:client\" \"npm run dev:server\"",
+    "dev:client": "npm --prefix client run dev",
+    "dev:server": "npm --prefix server run dev",
+    "start:client": "npm --prefix client run preview",
+    "start:server": "npm --prefix server run start",
+    "build": "npm --prefix client run build",
+    "build:client": "npm --prefix client run build",
+    "install:client": "npm --prefix client install",
+    "install:server": "npm --prefix server install",
+    "install:all": "npm install && npm --prefix client install && npm --prefix server install",
+    "lint:client": "npm --prefix client run lint"
   },
   "devDependencies": {
-    "@playwright/test": "^1.49.0",
-    "@tailwindcss/postcss": "^4",
-    "@testing-library/jest-dom": "^6.4.2",
-    "@testing-library/react": "^16.0.0",
-    "@types/react": "19.2.17",
-    "@vitejs/plugin-react": "^4.2.1",
-    "eslint": "^9",
-    "eslint-config-next": "16.2.10",
-    "happy-dom": "^13.3.8",
-    "tailwindcss": "^4",
-    "vitest": "^1.6.0"
+    "concurrently": "^9.1.2"
   }
 }

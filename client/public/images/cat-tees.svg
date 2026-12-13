@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" fill="none">
+  <rect width="600" height="600" fill="#18181B"/>
+  <path d="M180 155L245 125C268 148 332 148 355 125L420 155L475 230L420 270L390 235V485H210V235L180 270L125 230L180 155Z" fill="#27272A" stroke="#52525B" stroke-width="2"/>
+  <text x="300" y="545" text-anchor="middle" fill="#D4D4D8" font-family="Arial, sans-serif" font-size="13" letter-spacing="5">CUSTOM TEES</text>
+</svg>
