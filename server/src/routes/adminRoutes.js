@@ -27,6 +27,16 @@ import {
   adminUpdateCoupon,
   adminListEnquiries,
   adminUpdateEnquiryStatus,
+  adminListBrands,
+  adminCreateBrand,
+  adminUpdateBrand,
+  adminDeleteBrand,
+  adminListPayments,
+  adminListReviews,
+  adminUpdateReviewStatus,
+  adminDeleteReview,
+  adminGetSettings,
+  adminUpdateSettings,
 } from '../controllers/adminController.js';
 
 const router = Router();
@@ -67,5 +77,19 @@ router.patch('/coupons/:id', adminUpdateCoupon);
 
 router.get('/enquiries', adminListEnquiries);
 router.patch('/enquiries/:id', adminUpdateEnquiryStatus);
+
+router.get('/brands', adminListBrands);
+router.post('/brands', adminCreateBrand);
+router.patch('/brands/:id', adminUpdateBrand);
+router.delete('/brands/:id', adminDeleteBrand);
+
+router.get('/payments', adminListPayments);
+
+router.get('/reviews', adminListReviews);
+router.patch('/reviews/:id/status', adminUpdateReviewStatus);
+router.delete('/reviews/:id', adminDeleteReview);
+
+router.get('/settings', adminGetSettings);
+router.patch('/settings', adminUpdateSettings);
 
 export default router;

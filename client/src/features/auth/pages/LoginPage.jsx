@@ -12,7 +12,7 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
-  const { isLoading, error, isAuthenticated } = useSelector((state) => state.auth);
+  const { user, isLoading, error, isAuthenticated } = useSelector((state) => state.auth);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -25,9 +25,11 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (isAuthenticated) {
-      navigate(redirectTarget, { replace: true });
+      const target =
+        redirectTarget === '/' && user?.role === 'admin' ? '/admin' : redirectTarget;
+      navigate(target, { replace: true });
     }
-  }, [isAuthenticated, navigate, redirectTarget]);
+  }, [isAuthenticated, user, navigate, redirectTarget]);
 
   useEffect(() => {
     return () => {
@@ -42,7 +44,9 @@ export default function LoginPage() {
       setPassword('');
       await dispatch(mergeGuestCartWithServer());
       dispatch(fetchWishlist());
-      navigate(redirectTarget, { replace: true });
+      const target =
+        redirectTarget === '/' && result.payload?.role === 'admin' ? '/admin' : redirectTarget;
+      navigate(target, { replace: true });
     }
   };
 
@@ -85,13 +89,13 @@ export default function LoginPage() {
         <form onSubmit={handleSubmit} className="space-y-5">
           <div>
             <label htmlFor="login-email" className="block text-xs font-medium uppercase tracking-wider">
-              Email
+              Email or Username
             </label>
             <input
               id="login-email"
-              type="email"
+              type="text"
               required
-              autoComplete="email"
+              autoComplete="username"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="mt-2 w-full border border-neutral-300 px-3 py-2.5 text-sm text-black outline-none focus:border-black"

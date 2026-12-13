@@ -6,6 +6,11 @@ import Order from '../models/Order.js';
 import CustomDesign from '../models/CustomDesign.js';
 import Coupon from '../models/Coupon.js';
 import ContactEnquiry from '../models/ContactEnquiry.js';
+import Brand from '../models/Brand.js';
+import Payment from '../models/Payment.js';
+import Review from '../models/Review.js';
+import StoreSetting from '../models/StoreSetting.js';
+import { isRazorpayConfigured } from '../services/paymentService.js';
 import { localPrivateStorage } from '../storage/providers/localPrivateStorage.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { AppError, assertValidObjectId } from '../utils/apiError.js';
@@ -14,19 +19,82 @@ export const getDashboardStats = asyncHandler(async (_req, res) => {
   const [
     totalCustomers,
     totalProducts,
+    totalCategories,
+    totalCollections,
     totalOrders,
     totalDesigns,
     openEnquiries,
+    lowStockCount,
     revenueAgg,
+    dailySales,
+    ordersByStatus,
+    recentOrders,
+    recentCustomers,
+    recentDesigns,
+    topProducts,
   ] = await Promise.all([
     User.countDocuments({ role: 'customer' }),
     Product.countDocuments({ isActive: true }),
+    Category.countDocuments({ isActive: true }),
+    Collection.countDocuments({ isActive: true }),
     Order.countDocuments(),
     CustomDesign.countDocuments(),
     ContactEnquiry.countDocuments({ status: 'new' }),
+    Product.countDocuments({ isActive: true, inventory: { $lte: 10 } }),
     Order.aggregate([
-      { $match: { paymentStatus: 'paid' } },
-      { $group: { _id: null, totalRevenue: { $sum: '$total' } } },
+      {
+        $group: {
+          _id: null,
+          totalPaidRevenue: {
+            $sum: { $cond: [{ $eq: ['$paymentStatus', 'paid'] }, '$total', 0] },
+          },
+          totalOrderValue: { $sum: '$total' },
+        },
+      },
+    ]),
+    Order.aggregate([
+      { $match: { orderStatus: { $ne: 'cancelled' } } },
+      {
+        $group: {
+          _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } },
+          revenue: { $sum: '$total' },
+          orders: { $sum: 1 },
+        },
+      },
+      { $sort: { _id: 1 } },
+      { $limit: 14 },
+    ]),
+    Order.aggregate([
+      { $group: { _id: '$orderStatus', count: { $sum: 1 } } },
+      { $sort: { count: -1 } },
+    ]),
+    Order.find()
+      .populate('user', 'name email')
+      .sort({ createdAt: -1 })
+      .limit(6)
+      .lean(),
+    User.find({ role: 'customer' })
+      .select('name email isActive createdAt')
+      .sort({ createdAt: -1 })
+      .limit(5)
+      .lean(),
+    CustomDesign.find()
+      .populate('user', 'name email')
+      .select('originalFilename placement printMethod status createdAt user')
+      .sort({ createdAt: -1 })
+      .limit(5)
+      .lean(),
+    Order.aggregate([
+      { $unwind: '$items' },
+      {
+        $group: {
+          _id: '$items.productSnapshot.name',
+          unitsSold: { $sum: '$items.quantity' },
+          revenue: { $sum: { $multiply: ['$items.unitPrice', '$items.quantity'] } },
+        },
+      },
+      { $sort: { unitsSold: -1 } },
+      { $limit: 5 },
     ]),
   ]);
 
@@ -35,10 +103,20 @@ export const getDashboardStats = asyncHandler(async (_req, res) => {
     data: {
       totalCustomers,
       totalProducts,
+      totalCategories,
+      totalCollections,
       totalOrders,
       totalDesigns,
       openEnquiries,
-      totalPaidRevenue: revenueAgg[0]?.totalRevenue || 0,
+      lowStockCount,
+      totalPaidRevenue: revenueAgg[0]?.totalPaidRevenue || 0,
+      totalOrderValue: revenueAgg[0]?.totalOrderValue || 0,
+      dailySales,
+      ordersByStatus,
+      recentOrders,
+      recentCustomers,
+      recentDesigns,
+      topProducts,
     },
   });
 });
@@ -281,4 +359,114 @@ export const adminUpdateEnquiryStatus = asyncHandler(async (req, res) => {
   );
   if (!enquiry) throw new AppError('Enquiry not found', 404);
   res.status(200).json({ success: true, message: 'Enquiry updated', data: { enquiry } });
+});
+
+// BRANDS
+export const adminListBrands = asyncHandler(async (_req, res) => {
+  const items = await Brand.find().sort({ name: 1 });
+  res.status(200).json({ success: true, data: { items } });
+});
+
+export const adminCreateBrand = asyncHandler(async (req, res) => {
+  const brand = await Brand.create(req.body);
+  res.status(201).json({ success: true, message: 'Brand created', data: { brand } });
+});
+
+export const adminUpdateBrand = asyncHandler(async (req, res) => {
+  assertValidObjectId(req.params.id, 'brand ID');
+  const brand = await Brand.findByIdAndUpdate(
+    req.params.id,
+    { $set: req.body },
+    { new: true, runValidators: true }
+  );
+  if (!brand) throw new AppError('Brand not found', 404);
+  res.status(200).json({ success: true, message: 'Brand updated', data: { brand } });
+});
+
+export const adminDeleteBrand = asyncHandler(async (req, res) => {
+  assertValidObjectId(req.params.id, 'brand ID');
+  const deleted = await Brand.findByIdAndDelete(req.params.id);
+  if (!deleted) throw new AppError('Brand not found', 404);
+  res.status(200).json({ success: true, message: 'Brand deleted' });
+});
+
+// PAYMENTS
+export const adminListPayments = asyncHandler(async (_req, res) => {
+  const [items, orders] = await Promise.all([
+    Payment.find()
+      .populate('user', 'name email')
+      .populate('order', 'orderNumber orderStatus paymentMethod paymentStatus total')
+      .sort({ createdAt: -1 })
+      .lean(),
+    Order.find()
+      .populate('user', 'name email')
+      .select('orderNumber paymentMethod paymentStatus total orderStatus createdAt user')
+      .sort({ createdAt: -1 })
+      .lean(),
+  ]);
+  res.status(200).json({
+    success: true,
+    data: {
+      items,
+      orders,
+      razorpayConfigured: isRazorpayConfigured(),
+    },
+  });
+});
+
+// REVIEWS
+export const adminListReviews = asyncHandler(async (_req, res) => {
+  const items = await Review.find()
+    .populate('product', 'name slug')
+    .populate('user', 'name email')
+    .sort({ createdAt: -1 });
+  res.status(200).json({ success: true, data: { items } });
+});
+
+export const adminUpdateReviewStatus = asyncHandler(async (req, res) => {
+  assertValidObjectId(req.params.id, 'review ID');
+  const { status } = req.body || {};
+  const review = await Review.findByIdAndUpdate(
+    req.params.id,
+    { $set: { status } },
+    { new: true, runValidators: true }
+  );
+  if (!review) throw new AppError('Review not found', 404);
+  res.status(200).json({ success: true, message: 'Review status updated', data: { review } });
+});
+
+export const adminDeleteReview = asyncHandler(async (req, res) => {
+  assertValidObjectId(req.params.id, 'review ID');
+  const deleted = await Review.findByIdAndDelete(req.params.id);
+  if (!deleted) throw new AppError('Review not found', 404);
+  res.status(200).json({ success: true, message: 'Review deleted' });
+});
+
+// STORE SETTINGS
+export const adminGetSettings = asyncHandler(async (_req, res) => {
+  let settings = await StoreSetting.findOne({ key: 'default' });
+  if (!settings) {
+    settings = await StoreSetting.create({ key: 'default' });
+  }
+  res.status(200).json({
+    success: true,
+    data: {
+      settings,
+      razorpayConfigured: isRazorpayConfigured(),
+    },
+  });
+});
+
+export const adminUpdateSettings = asyncHandler(async (req, res) => {
+  const { _id, key, createdAt, updatedAt, __v, ...allowedUpdates } = req.body || {};
+  const settings = await StoreSetting.findOneAndUpdate(
+    { key: 'default' },
+    { $set: allowedUpdates },
+    { new: true, upsert: true, runValidators: true }
+  );
+  res.status(200).json({
+    success: true,
+    message: 'Store settings saved to MongoDB',
+    data: { settings, razorpayConfigured: isRazorpayConfigured() },
+  });
 });

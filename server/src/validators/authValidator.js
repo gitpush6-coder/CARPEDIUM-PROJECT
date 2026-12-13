@@ -1,4 +1,5 @@
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const LOGIN_ID_REGEX = /^[^\s@]+@[^\s@]+$/;
 const PHONE_REGEX = /^[+\d\s()-]{7,20}$/;
 
 function createValidationError(message) {
@@ -47,8 +48,8 @@ export function validateRegisterInput(req, _res, next) {
 export function validateLoginInput(req, _res, next) {
   const { email, password } = req.body || {};
 
-  if (typeof email !== 'string' || !EMAIL_REGEX.test(email.trim())) {
-    return next(createValidationError('A valid email address is required'));
+  if (typeof email !== 'string' || !LOGIN_ID_REGEX.test(email.trim())) {
+    return next(createValidationError('A valid email address or username is required'));
   }
 
   if (typeof password !== 'string' || password.length === 0) {

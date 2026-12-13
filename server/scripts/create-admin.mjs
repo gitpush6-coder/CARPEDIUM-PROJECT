@@ -18,24 +18,29 @@ async function createAdmin() {
   }
 
   const normalizedEmail = email.trim().toLowerCase();
+  const passwordHash = await User.hashPassword(password);
   const existing = await User.findOne({ email: normalizedEmail });
+
   if (existing) {
-    console.error('A user with this email already exists.');
-    await disconnectDatabase();
-    process.exit(1);
+    existing.name = name.trim();
+    existing.passwordHash = passwordHash;
+    existing.role = 'admin';
+    existing.isActive = true;
+    existing.isEmailVerified = true;
+    await existing.save();
+    console.log(`Admin account updated: ${existing.email} (${existing._id})`);
+  } else {
+    const admin = await User.create({
+      name: name.trim(),
+      email: normalizedEmail,
+      passwordHash,
+      role: 'admin',
+      isActive: true,
+      isEmailVerified: true,
+    });
+    console.log(`Admin account created: ${admin.email} (${admin._id})`);
   }
 
-  const passwordHash = await User.hashPassword(password);
-  const admin = await User.create({
-    name: name.trim(),
-    email: normalizedEmail,
-    passwordHash,
-    role: 'admin',
-    isActive: true,
-    isEmailVerified: true,
-  });
-
-  console.log(`Admin account created: ${admin.email} (${admin._id})`);
   await disconnectDatabase();
 }
 
