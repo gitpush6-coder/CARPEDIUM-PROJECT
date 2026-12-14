@@ -11,7 +11,7 @@ import Payment from '../models/Payment.js';
 import Review from '../models/Review.js';
 import StoreSetting from '../models/StoreSetting.js';
 import { isRazorpayConfigured } from '../services/paymentService.js';
-import { localPrivateStorage } from '../storage/providers/localPrivateStorage.js';
+import { sendSecureDesignDownload } from './designController.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { AppError, assertValidObjectId } from '../utils/apiError.js';
 
@@ -300,13 +300,7 @@ export const adminDownloadDesign = asyncHandler(async (req, res) => {
   const design = await CustomDesign.findById(req.params.id);
   if (!design) throw new AppError('Design not found', 404);
 
-  const fileBuffer = await localPrivateStorage.readFile(design.storageKey);
-  res.setHeader('Content-Type', design.mimeType);
-  res.setHeader(
-    'Content-Disposition',
-    `attachment; filename="${design.originalFilename.replace(/"/g, '')}"`
-  );
-  res.send(fileBuffer);
+  await sendSecureDesignDownload(design, res);
 });
 
 export const adminUpdateDesignStatus = asyncHandler(async (req, res) => {

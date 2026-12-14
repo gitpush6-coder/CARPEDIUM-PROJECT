@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
+import { ArrowRight } from 'lucide-react';
 import ProductGrid from '../../products/components/ProductGrid.jsx';
 import Reveal from '../../../components/common/Reveal.jsx';
 import ApiErrorBanner from '../../../components/common/ApiErrorBanner.jsx';
@@ -33,23 +34,28 @@ export default function FeaturedProducts() {
   }, [loadProducts]);
 
   return (
-    <section className="border-t border-neutral-200 bg-white">
-      <div className="mx-auto max-w-[1440px] px-4 py-12 sm:px-6 lg:px-10">
+    <section className="relative border-t border-neutral-200 bg-white">
+      <div
+        aria-hidden="true"
+        className="cd-editorial-dots pointer-events-none absolute inset-x-0 top-0 h-32 opacity-50"
+      />
+      <div className="relative mx-auto max-w-[1440px] px-4 py-10 sm:px-6 lg:px-10 lg:py-12">
         <Reveal>
-          <div className="mb-6 flex items-end justify-between gap-4">
+          <div className="mb-6 flex items-end justify-between gap-4 border-b border-neutral-200 pb-4">
             <div>
-              <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-neutral-500">
-                READY TO CUSTOMIZE
+              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-orange-600">
+                02 // STUDIO ESSENTIALS
               </p>
-              <h2 className="mt-1 text-xl font-semibold tracking-tight text-black sm:text-2xl">
+              <h2 className="mt-1 text-xl font-bold tracking-tight text-black sm:text-2xl">
                 Featured Studio Products
               </h2>
             </div>
             <Link
               to="/shop"
-              className="text-xs font-medium uppercase tracking-[0.14em] text-black underline underline-offset-4 hover:text-neutral-600"
+              className="cd-link-underline group text-xs font-semibold uppercase tracking-[0.14em] text-black hover:text-orange-600"
             >
-              Shop All
+              <span>Shop All</span>
+              <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
             </Link>
           </div>
         </Reveal>
@@ -57,11 +63,15 @@ export default function FeaturedProducts() {
         {error ? (
           <ApiErrorBanner error={error} onRetry={loadProducts} />
         ) : (
-          <ProductGrid
-            products={products}
-            isLoading={isLoading}
-            emptyMessage="No products published yet. Add products from the Admin Dashboard."
-          />
+          <Reveal delay={80}>
+            <div className="cd-home-stage">
+              <ProductGrid
+                products={products}
+                isLoading={isLoading}
+                emptyMessage="No products published yet. Add products from the Admin Dashboard."
+              />
+            </div>
+          </Reveal>
         )}
       </div>
     </section>

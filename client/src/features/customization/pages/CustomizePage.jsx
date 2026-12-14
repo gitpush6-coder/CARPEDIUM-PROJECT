@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
+import axios from 'axios';
 import CustomizationBanner from '../components/CustomizationBanner.jsx';
 import DesignUploadPreview from '../components/DesignUploadPreview.jsx';
 import ProductCustomizationPanel from '../components/ProductCustomizationPanel.jsx';
@@ -32,6 +33,7 @@ export default function CustomizePage() {
   const dispatch = useDispatch();
 
   const initialSlug = searchParams.get('product');
+  const initialColorParam = searchParams.get('color');
   const [products, setProducts] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
@@ -60,7 +62,10 @@ export default function CustomizePage() {
         setSelectedProduct(found);
         if (found) {
           setSelectedSize(found.sizes[0]);
-          setSelectedColor(found.colors[0]);
+          const matchedColor =
+            initialColorParam &&
+            found.colors.find((c) => c.toLowerCase() === initialColorParam.toLowerCase());
+          setSelectedColor(matchedColor || found.colors[0]);
           setPlacement(found.printPlacements[0] || 'Front Center');
           setPrintMethod(found.printMethods[0] || 'DTF High-Def');
         }
@@ -70,7 +75,7 @@ export default function CustomizePage() {
         setLoadError(parseApiError(err, 'Unable to load customizable products.'));
       })
       .finally(() => setIsLoading(false));
-  }, [initialSlug]);
+  }, [initialSlug, initialColorParam]);
 
   const commitElements = (nextElements) => {
     const sliced = history.slice(0, historyIndex + 1);
@@ -136,25 +141,65 @@ export default function CustomizePage() {
     }
 
     try {
-      const formData = new FormData();
-      formData.append('designFile', file);
-      if (selectedProduct?._id) formData.append('productId', selectedProduct._id);
-      formData.append('placement', placement);
-      formData.append('printMethod', printMethod);
-      formData.append('notes', notes);
-
       setUploadProgress(0);
-      const res = await apiClient.post('/designs/upload', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-        onUploadProgress: (evt) => {
-          if (evt.total) {
-            setUploadProgress(Math.round((evt.loaded * 100) / evt.total));
-          }
-        },
-      });
+      let serverDesignId = null;
+      const VERCEL_PROXY_THRESHOLD = 4 * 1024 * 1024;
+      let usedPresigned = false;
+
+      if (file.size > VERCEL_PROXY_THRESHOLD) {
+        const presignRes = await apiClient.post('/designs/presign', {
+          mimeType: file.type,
+          fileSize: file.size,
+          originalFilename: file.name,
+        });
+        const presignData = presignRes.data?.data;
+
+        if (presignData?.mode === 'presigned' && presignData.uploadUrl) {
+          usedPresigned = true;
+          await axios.put(presignData.uploadUrl, file, {
+            headers: presignData.requiredHeaders || { 'Content-Type': file.type },
+            withCredentials: false,
+            onUploadProgress: (evt) => {
+              if (evt.total) {
+                setUploadProgress(Math.min(95, Math.round((evt.loaded * 95) / evt.total)));
+              }
+            },
+          });
+
+          const completeRes = await apiClient.post('/designs/upload/complete', {
+            presignToken: presignData.presignToken,
+            originalFilename: file.name,
+            productId: selectedProduct?._id || null,
+            placement,
+            printMethod,
+            notes,
+          });
+          setUploadProgress(100);
+          serverDesignId = completeRes.data?.data?.design?._id || null;
+        }
+      }
+
+      if (!usedPresigned) {
+        const formData = new FormData();
+        formData.append('designFile', file);
+        if (selectedProduct?._id) formData.append('productId', selectedProduct._id);
+        formData.append('placement', placement);
+        formData.append('printMethod', printMethod);
+        formData.append('notes', notes);
+
+        const res = await apiClient.post('/designs/upload', formData, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+          onUploadProgress: (evt) => {
+            if (evt.total) {
+              setUploadProgress(Math.round((evt.loaded * 100) / evt.total));
+            }
+          },
+        });
+        serverDesignId = res.data?.data?.design?._id || null;
+      }
+
       setUploadProgress(null);
 
-      const serverDesignId = res.data?.data?.design?._id || null;
       const newElement = {
         id: `el_${Date.now()}`,
         type: isPdf ? 'pdf' : 'image',
@@ -352,6 +397,7 @@ export default function CustomizePage() {
           <div className="lg:col-span-5">
             <DesignUploadPreview
               product={selectedProduct}
+              selectedColor={selectedColor}
               placement={placement}
               elements={elements}
               activeElementId={activeElementId}

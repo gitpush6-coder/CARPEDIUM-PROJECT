@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Download, FileImage } from 'lucide-react';
 import { AdminPageHeader, AdminCard, AdminEmptyState, AdminStatusBadge } from '../components/AdminUI.jsx';
 import apiClient from '../../../services/apiClient.js';
+import { appConfig } from '../../../config/env.js';
 
 const DESIGN_STATUSES = ['uploaded', 'attached_to_cart', 'ordered', 'approved', 'rejected', 'archived'];
 
@@ -75,7 +76,9 @@ export default function AdminDesignsPage() {
                     ))}
                   </select>
                   <a
-                    href={`/api/v1/admin/designs/${design._id}/download`}
+                    href={`${appConfig.apiBaseUrl}/admin/designs/${design._id}/download`}
+                    target="_blank"
+                    rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 rounded-lg bg-orange-500 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-orange-600"
                   >
                     <Download className="h-3.5 w-3.5" />

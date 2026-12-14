@@ -15,7 +15,7 @@ export function normalizeProduct(raw) {
       ? raw.images
       : raw.image
       ? [raw.image]
-      : ['/images/product-tee-black.svg'];
+      : ['/images/product-tee-black.jpg'];
 
   const price = Number(raw.price || 0);
   const compareAtPrice = raw.compareAtPrice ? Number(raw.compareAtPrice) : null;

@@ -36,6 +36,11 @@ coverage/
 # Private uploaded customer designs (development storage)
 server/storage/private-designs/
 
+# Vercel CLI local state
+.vercel
+client/.vercel
+server/.vercel
+
 # OS & editor files
 .DS_Store
 Thumbs.db

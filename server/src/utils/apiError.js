@@ -1,9 +1,10 @@
 import mongoose from 'mongoose';
 
 export class AppError extends Error {
-  constructor(message, statusCode = 500) {
+  constructor(message, statusCode = 500, { expose = false } = {}) {
     super(message);
     this.statusCode = statusCode;
+    this.expose = Boolean(expose || statusCode < 500);
   }
 }
 

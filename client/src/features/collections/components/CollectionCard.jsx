@@ -16,7 +16,7 @@ export default function CollectionCard({ collection }) {
         className="aspect-[4/3] w-full overflow-hidden bg-neutral-100"
       >
         <ImageWithFallback
-          src={collection.image || '/images/product-tee-black.svg'}
+          src={collection.image || '/images/product-tee-black.jpg'}
           alt={collection.name}
           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
         />

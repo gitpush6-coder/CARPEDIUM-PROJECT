@@ -7,28 +7,28 @@ export const DEMO_CATEGORIES = [
     name: 'Custom Tees',
     slug: 'custom-tees',
     subtitle: '240 GSM & 280 GSM Combed Cotton',
-    image: '/images/cat-tees.svg',
+    image: '/images/cat-tees.jpg',
   },
   {
     id: 'cat-hoodies',
     name: 'Hoodies & Sweats',
     slug: 'hoodies-sweats',
     subtitle: 'Heavyweight Fleece & French Terry',
-    image: '/images/cat-hoodies.svg',
+    image: '/images/cat-hoodies.jpg',
   },
   {
     id: 'cat-accessories',
     name: 'Accessories',
     slug: 'accessories',
     subtitle: 'Canvas Totes & Structured Caps',
-    image: '/images/cat-accessories.svg',
+    image: '/images/cat-accessories.jpg',
   },
   {
     id: 'cat-gifts',
     name: 'Personalized Gifts',
     slug: 'personalized-gifts',
     subtitle: 'Studio Prints & Custom Editions',
-    image: '/images/cat-gifts.svg',
+    image: '/images/cat-gifts.jpg',
   },
 ];
 
@@ -39,7 +39,7 @@ export const DEMO_COLLECTIONS = [
     slug: 'studio-basics',
     description: 'Clean architectural silhouettes engineered for crisp DTF and screen printing.',
     itemCount: 4,
-    image: '/images/product-tee-black.svg',
+    image: '/images/product-tee-black.jpg',
   },
   {
     id: 'col-streetwear',
@@ -47,7 +47,7 @@ export const DEMO_COLLECTIONS = [
     slug: 'streetwear-drop',
     description: 'Boxy, drop-shoulder cuts with heavyweight drape and minimal branding.',
     itemCount: 3,
-    image: '/images/product-hoodie-bone.svg',
+    image: '/images/product-hoodie-bone.jpg',
   },
   {
     id: 'col-events',
@@ -55,7 +55,7 @@ export const DEMO_COLLECTIONS = [
     slug: 'teams-events',
     description: 'Print-ready blanks for studios, creators, launches, and corporate merch.',
     itemCount: 3,
-    image: '/images/product-tote-natural.svg',
+    image: '/images/product-tote-natural.jpg',
   },
 ];
 
@@ -71,8 +71,12 @@ export const DEMO_PRODUCTS = [
     customizable: true,
     sizes: ['S', 'M', 'L', 'XL', 'XXL'],
     colors: ['Jet Black', 'Optical White', 'Slate'],
-    image: '/images/product-tee-black.svg',
-    gallery: ['/images/product-tee-black.svg', '/images/product-tee-white.svg'],
+    image: '/images/product-tee-black.jpg',
+    gallery: [
+      '/images/product-tee-black.jpg',
+      '/images/product-tee-white.jpg',
+      '/images/product-tee-slate.jpg',
+    ],
     description:
       '260 GSM 100% ring-spun cotton boxy t-shirt engineered for high-definition PDF artwork and DTF custom printing.',
     printSpecs: 'Front / Back / Sleeve print zones · Preserves original vector PDF',
@@ -88,8 +92,8 @@ export const DEMO_PRODUCTS = [
     customizable: true,
     sizes: ['S', 'M', 'L', 'XL'],
     colors: ['Optical White', 'Jet Black'],
-    image: '/images/product-tee-white.svg',
-    gallery: ['/images/product-tee-white.svg', '/images/product-tee-black.svg'],
+    image: '/images/product-tee-white.jpg',
+    gallery: ['/images/product-tee-white.jpg', '/images/product-tee-black.jpg'],
     description:
       'Relaxed drop-shoulder silhouette with a dense knit surface for sharp, fade-resistant custom graphics.',
     printSpecs: 'A3 Front / Back print area · 300 DPI & Vector PDF ready',
@@ -105,8 +109,8 @@ export const DEMO_PRODUCTS = [
     customizable: true,
     sizes: ['M', 'L', 'XL', 'XXL'],
     colors: ['Bone', 'Jet Black'],
-    image: '/images/product-hoodie-bone.svg',
-    gallery: ['/images/product-hoodie-bone.svg'],
+    image: '/images/product-hoodie-bone.jpg',
+    gallery: ['/images/product-hoodie-bone.jpg', '/images/product-hoodie-black.jpg'],
     description:
       'Double-lined hood, brushed interior fleece, and structured ribbing built for premium chest and back prints.',
     printSpecs: 'Chest / Full Back print zones · Original artwork preserved',
@@ -122,8 +126,8 @@ export const DEMO_PRODUCTS = [
     customizable: true,
     sizes: ['S', 'M', 'L', 'XL'],
     colors: ['Charcoal', 'Optical White'],
-    image: '/images/product-crew-charcoal.svg',
-    gallery: ['/images/product-crew-charcoal.svg'],
+    image: '/images/product-crew-charcoal.jpg',
+    gallery: ['/images/product-crew-charcoal.jpg', '/images/product-crew-white.jpg'],
     description:
       '380 GSM French terry crewneck with clean seam lines tailored for studio emblems and custom typography.',
     printSpecs: 'Left Chest / Back print zones',
@@ -139,8 +143,8 @@ export const DEMO_PRODUCTS = [
     customizable: true,
     sizes: ['One Size'],
     colors: ['Natural', 'Jet Black'],
-    image: '/images/product-tote-natural.svg',
-    gallery: ['/images/product-tote-natural.svg'],
+    image: '/images/product-tote-natural.jpg',
+    gallery: ['/images/product-tote-natural.jpg', '/images/product-tote-black.jpg'],
     description:
       '16 oz organic cotton duck canvas tote with reinforced gusset and wide flat print area.',
     printSpecs: '12" x 14" centered print zone · PDF & PNG supported',
@@ -156,8 +160,8 @@ export const DEMO_PRODUCTS = [
     customizable: true,
     sizes: ['Adjustable'],
     colors: ['Jet Black', 'Stone'],
-    image: '/images/product-cap-black.svg',
-    gallery: ['/images/product-cap-black.svg'],
+    image: '/images/product-cap-black.jpg',
+    gallery: ['/images/product-cap-black.jpg', '/images/product-cap-stone.jpg'],
     description:
       '6-panel brushed cotton twill cap with metallic clasp and front crown customization zone.',
     printSpecs: 'Front crown graphic / monogram',
@@ -173,8 +177,8 @@ export const DEMO_PRODUCTS = [
     customizable: true,
     sizes: ['350 ml'],
     colors: ['Matte Black', 'Chalk White'],
-    image: '/images/product-mug-matte.svg',
-    gallery: ['/images/product-mug-matte.svg'],
+    image: '/images/product-mug-matte.jpg',
+    gallery: ['/images/product-mug-matte.jpg', '/images/product-mug-white.jpg'],
     description:
       'Minimalist matte stoneware mug designed for custom illustrations, team gifts, and studio editions.',
     printSpecs: 'Wrap-around print zone · High-resolution PDF / PNG',

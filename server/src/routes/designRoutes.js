@@ -3,6 +3,8 @@ import multer from 'multer';
 import { requireDatabaseConnection } from '../middleware/databaseGuard.js';
 import {
   uploadDesign,
+  createPresignedDesignUpload,
+  completePresignedDesignUpload,
   listMyDesigns,
   getDesignById,
   downloadDesignFile,
@@ -19,6 +21,8 @@ const upload = multer({
   },
 });
 
+router.post('/presign', requireDatabaseConnection, optionalAuthenticate, createPresignedDesignUpload);
+router.post('/upload/complete', requireDatabaseConnection, optionalAuthenticate, completePresignedDesignUpload);
 router.post('/upload', requireDatabaseConnection, optionalAuthenticate, upload.single('designFile'), uploadDesign);
 router.get('/mine', authenticate, requireDatabaseConnection, listMyDesigns);
 router.get('/:id', requireDatabaseConnection, optionalAuthenticate, getDesignById);

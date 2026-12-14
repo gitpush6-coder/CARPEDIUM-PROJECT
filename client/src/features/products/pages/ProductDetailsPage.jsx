@@ -13,6 +13,11 @@ import { catalogService } from '../../../services/catalogService.js';
 import { normalizeProduct } from '../../../utils/normalizeProduct.js';
 import { parseApiError } from '../../../utils/apiError.js';
 import { formatCurrency } from '../../../utils/formatCurrency.js';
+import {
+  getColorMeta,
+  getProductVariantGallery,
+  resolveColorPreview,
+} from '../../../utils/garmentColors.js';
 import { syncAddToCart } from '../../../store/slices/cartSlice.js';
 import { syncToggleWishlist, selectWishlistItems } from '../../../store/slices/wishlistSlice.js';
 import { showToast } from '../../../store/slices/uiSlice.js';
@@ -45,9 +50,11 @@ export default function ProductDetailsPage() {
         const normalized = normalizeProduct(raw);
         setProduct(normalized);
         if (normalized) {
-          setSelectedImage(normalized.image);
+          const initialColor = normalized.colors[0];
+          const initialPreview = resolveColorPreview(normalized, initialColor);
           setSelectedSize(normalized.sizes[0]);
-          setSelectedColor(normalized.colors[0]);
+          setSelectedColor(initialColor);
+          setSelectedImage(initialPreview.resolvedImage || normalized.image);
           setQuantity(1);
         }
         return catalogService.getProducts({ limit: 5 }).then((listData) => {
@@ -105,8 +112,19 @@ export default function ProductDetailsPage() {
   }
 
   const isWishlisted = wishlistItems.some((item) => item.id === product.id);
-  const gallery = product.gallery?.length ? product.gallery : [product.image];
+  const gallery = getProductVariantGallery(product);
+  const colorPreview = resolveColorPreview(product, selectedColor);
+  const displayImage = selectedImage || colorPreview.resolvedImage || product.image;
   const inStock = product.inventory > 0;
+
+  const handleSelectColor = (color) => {
+    setSelectedColor(color);
+    const nextPreview = resolveColorPreview(product, color);
+    if (nextPreview?.resolvedImage) {
+      setSelectedImage(nextPreview.resolvedImage);
+      setIsZoomed(false);
+    }
+  };
 
   const handleAddToCart = async () => {
     if (!inStock) return;
@@ -116,7 +134,7 @@ export default function ProductDetailsPage() {
         slug: product.slug,
         title: product.title,
         price: product.price,
-        image: product.image,
+        image: displayImage,
         size: selectedSize,
         color: selectedColor,
         quantity,
@@ -146,8 +164,9 @@ export default function ProductDetailsPage() {
             className="relative aspect-[4/5] w-full cursor-zoom-in overflow-hidden border border-neutral-200 bg-neutral-100"
           >
             <ImageWithFallback
-              src={selectedImage}
-              alt={product.title}
+              key={displayImage}
+              src={displayImage}
+              alt={`${product.title}${selectedColor ? ` — ${selectedColor}` : ''}`}
               className={`h-full w-full object-cover transition-transform duration-500 ${
                 isZoomed ? 'scale-150 cursor-zoom-out' : 'scale-100'
               }`}
@@ -250,20 +269,31 @@ export default function ProductDetailsPage() {
               Color: {selectedColor}
             </p>
             <div className="mt-2.5 flex flex-wrap gap-2">
-              {product.colors.map((color) => (
-                <button
-                  key={color}
-                  type="button"
-                  onClick={() => setSelectedColor(color)}
-                  className={`border px-3.5 py-2 text-xs font-medium ${
-                    selectedColor === color
-                      ? 'border-black bg-black text-white'
-                      : 'border-neutral-300 bg-white text-black hover:border-black'
-                  }`}
-                >
-                  {color}
-                </button>
-              ))}
+              {product.colors.map((color) => {
+                const colorMeta = getColorMeta(color);
+                const isSelected = selectedColor === color;
+                return (
+                  <button
+                    key={color}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => handleSelectColor(color)}
+                    className={`inline-flex items-center gap-2 border px-3.5 py-2 text-xs font-medium transition-all duration-200 ${
+                      isSelected
+                        ? 'border-black bg-black text-white shadow-sm'
+                        : 'border-neutral-300 bg-white text-black hover:border-black'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-3.5 w-3.5 rounded-full border ${
+                        isSelected ? 'border-white/60' : 'border-neutral-300'
+                      }`}
+                      style={{ backgroundColor: colorMeta.hex }}
+                    />
+                    {color}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -310,7 +340,7 @@ export default function ProductDetailsPage() {
 
           {product.customizable && (
             <Link
-              to={`/customize?product=${encodeURIComponent(product.slug)}`}
+              to={`/customize?product=${encodeURIComponent(product.slug)}&color=${encodeURIComponent(selectedColor)}`}
               className="flex items-center justify-center gap-2 border border-black bg-neutral-50 px-5 py-3 text-xs font-medium uppercase tracking-[0.14em] text-black transition-colors hover:bg-neutral-100"
             >
               <Upload className="h-4 w-4" />

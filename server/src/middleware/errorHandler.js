@@ -9,9 +9,10 @@ export function notFoundHandler(req, res) {
 
 export function errorHandler(err, req, res, _next) {
   const statusCode = err.statusCode || 500;
+  const hideInternalMessage = statusCode >= 500 && env.nodeEnv === 'production' && !err.expose;
   const response = {
     success: false,
-    message: statusCode >= 500 && env.nodeEnv === 'production'
+    message: hideInternalMessage
       ? 'Internal server error'
       : err.message || 'Internal server error',
   };

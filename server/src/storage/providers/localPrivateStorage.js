@@ -1,12 +1,19 @@
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { env } from '../../config/environment.js';
 import { AppError } from '../../utils/apiError.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const PRIVATE_STORAGE_ROOT = path.resolve(__dirname, '../../../storage/private-designs');
+const DEFAULT_LOCAL_STORAGE_ROOT = path.resolve(__dirname, '../../../storage/private-designs');
+const PRIVATE_STORAGE_ROOT = env.uploadStorageDir
+  ? path.resolve(env.uploadStorageDir)
+  : env.isVercel
+    ? path.join(os.tmpdir(), 'carpe-diem-private-designs')
+    : DEFAULT_LOCAL_STORAGE_ROOT;
 
 async function ensureStorageRoot() {
   await fs.mkdir(PRIVATE_STORAGE_ROOT, { recursive: true });
@@ -22,7 +29,7 @@ function resolveSafeKey(storageKey) {
 }
 
 export const localPrivateStorage = {
-  providerName: 'local-private',
+  providerName: env.isVercel ? 'vercel-tmp-ephemeral' : 'local-private',
 
   async saveFile({ buffer, extension }) {
     await ensureStorageRoot();

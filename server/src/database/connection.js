@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import { env } from '../config/environment.js';
 
 let listenersRegistered = false;
+let connectionPromise = null;
 
 function registerConnectionListeners() {
   if (listenersRegistered) return;
@@ -17,28 +18,12 @@ function registerConnectionListeners() {
   });
 
   mongoose.connection.on('disconnected', () => {
+    connectionPromise = null;
     console.warn('MongoDB disconnected');
   });
 }
 
-export async function connectDatabase() {
-  if (!env.mongoUri || !env.mongoUri.trim()) {
-    return { connected: false, reason: 'MONGODB_URI is not configured' };
-  }
-
-  if (env.mongoUri.includes('<PASSWORD>')) {
-    return {
-      connected: false,
-      reason: 'MONGODB_URI contains an unreplaced <PASSWORD> placeholder in server/.env',
-    };
-  }
-
-  if (mongoose.connection.readyState === 1) {
-    return { connected: true, database: mongoose.connection.name };
-  }
-
-  registerConnectionListeners();
-
+async function openMongoConnection() {
   try {
     await mongoose.connect(env.mongoUri, {
       serverSelectionTimeoutMS: 5000,
@@ -60,7 +45,38 @@ export async function connectDatabase() {
   }
 }
 
+export async function connectDatabase() {
+  if (!env.mongoUri || !env.mongoUri.trim()) {
+    return { connected: false, reason: 'MONGODB_URI is not configured' };
+  }
+
+  if (env.mongoUri.includes('<PASSWORD>')) {
+    return {
+      connected: false,
+      reason: 'MONGODB_URI contains an unreplaced <PASSWORD> placeholder in server/.env',
+    };
+  }
+
+  if (mongoose.connection.readyState === 1) {
+    return { connected: true, database: mongoose.connection.name };
+  }
+
+  registerConnectionListeners();
+
+  if (!connectionPromise) {
+    connectionPromise = openMongoConnection().then((result) => {
+      if (!result.connected) {
+        connectionPromise = null;
+      }
+      return result;
+    });
+  }
+
+  return connectionPromise;
+}
+
 export async function disconnectDatabase() {
+  connectionPromise = null;
   if (mongoose.connection.readyState !== 0) {
     await mongoose.connection.close();
   }

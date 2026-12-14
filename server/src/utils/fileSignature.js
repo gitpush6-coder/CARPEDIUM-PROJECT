@@ -1,6 +1,6 @@
 import { AppError } from './apiError.js';
 
-const MIME_EXTENSION_MAP = {
+export const MIME_EXTENSION_MAP = {
   'application/pdf': '.pdf',
   'image/png': '.png',
   'image/jpeg': '.jpg',
@@ -38,16 +38,60 @@ function isWebpBuffer(buf) {
   );
 }
 
-function sanitizeSvgBuffer(buf) {
+function validateSvgBuffer(buf) {
   const raw = buf.toString('utf8');
   if (!/<svg[\s>]/i.test(raw)) {
     throw new AppError('Invalid SVG file content', 400);
   }
-  const cleaned = raw
-    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '')
-    .replace(/\son[a-z]+\s*=\s*(['"])[\s\S]*?\1/gi, '')
-    .replace(/javascript\s*:/gi, '');
-  return Buffer.from(cleaned, 'utf8');
+  if (
+    /<script[\s>]/i.test(raw) ||
+    /\son[a-z]+\s*=\s*['"]/i.test(raw) ||
+    /javascript\s*:/i.test(raw)
+  ) {
+    throw new AppError(
+      'SVG contains disallowed active script content. Export as a clean vector SVG or PDF.',
+      400
+    );
+  }
+}
+
+export function inspectDesignBuffer({ buffer, mimeType }) {
+  if (!buffer || buffer.length === 0) {
+    throw new AppError('Design file is required', 400);
+  }
+
+  if (!MIME_EXTENSION_MAP[mimeType]) {
+    throw new AppError(
+      'Unsupported file format. Allowed formats: PDF, PNG, JPG, WEBP, SVG.',
+      400
+    );
+  }
+
+  if (mimeType === 'application/pdf') {
+    if (!isPdfBuffer(buffer)) {
+      throw new AppError('Invalid PDF file signature', 400);
+    }
+  } else if (mimeType === 'image/png') {
+    if (!isPngBuffer(buffer)) {
+      throw new AppError('Invalid PNG file signature', 400);
+    }
+  } else if (mimeType === 'image/jpeg') {
+    if (!isJpegBuffer(buffer)) {
+      throw new AppError('Invalid JPEG file signature', 400);
+    }
+  } else if (mimeType === 'image/webp') {
+    if (!isWebpBuffer(buffer)) {
+      throw new AppError('Invalid WEBP file signature', 400);
+    }
+  } else if (mimeType === 'image/svg+xml') {
+    validateSvgBuffer(buffer);
+  }
+
+  return {
+    buffer,
+    mimeType,
+    extension: MIME_EXTENSION_MAP[mimeType],
+  };
 }
 
 export function validateAndInspectDesignFile(file) {
@@ -55,39 +99,8 @@ export function validateAndInspectDesignFile(file) {
     throw new AppError('Design file is required', 400);
   }
 
-  const mime = file.mimetype;
-  if (!MIME_EXTENSION_MAP[mime]) {
-    throw new AppError(
-      'Unsupported file format. Allowed formats: PDF, PNG, JPG, WEBP, SVG.',
-      400
-    );
-  }
-
-  let finalBuffer = file.buffer;
-
-  if (mime === 'application/pdf') {
-    if (!isPdfBuffer(finalBuffer)) {
-      throw new AppError('Invalid PDF file signature', 400);
-    }
-  } else if (mime === 'image/png') {
-    if (!isPngBuffer(finalBuffer)) {
-      throw new AppError('Invalid PNG file signature', 400);
-    }
-  } else if (mime === 'image/jpeg') {
-    if (!isJpegBuffer(finalBuffer)) {
-      throw new AppError('Invalid JPEG file signature', 400);
-    }
-  } else if (mime === 'image/webp') {
-    if (!isWebpBuffer(finalBuffer)) {
-      throw new AppError('Invalid WEBP file signature', 400);
-    }
-  } else if (mime === 'image/svg+xml') {
-    finalBuffer = sanitizeSvgBuffer(finalBuffer);
-  }
-
-  return {
-    buffer: finalBuffer,
-    mimeType: mime,
-    extension: MIME_EXTENSION_MAP[mime],
-  };
+  return inspectDesignBuffer({
+    buffer: file.buffer,
+    mimeType: file.mimetype,
+  });
 }

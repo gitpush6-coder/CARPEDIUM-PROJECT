@@ -1,12 +1,16 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 export default function ImageWithFallback({
   src,
   alt,
-  fallbackSrc = '/images/product-tee-black.svg',
+  fallbackSrc = '/images/product-tee-black.jpg',
   className = '',
 }) {
   const [imgSrc, setImgSrc] = useState(src || fallbackSrc);
+
+  useEffect(() => {
+    setImgSrc(src || fallbackSrc);
+  }, [src, fallbackSrc]);
 
   return (
     <img

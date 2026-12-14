@@ -10,9 +10,11 @@ import {
 } from 'lucide-react';
 import ImageWithFallback from '../../../components/ui/ImageWithFallback.jsx';
 import { DEFAULT_PRINTABLE_AREAS } from '../../../utils/normalizeProduct.js';
+import { resolveColorPreview } from '../utils/garmentColors.js';
 
 export default function DesignUploadPreview({
   product,
+  selectedColor,
   placement,
   elements = [],
   activeElementId,
@@ -25,6 +27,9 @@ export default function DesignUploadPreview({
   const [isDragging, setIsDragging] = useState(false);
   const areaRef = useRef(null);
   const dragRef = useRef(null);
+
+  const activeColorLabel = selectedColor || product?.colors?.[0] || '';
+  const colorPreview = resolveColorPreview(product, activeColorLabel);
 
   const area =
     (product.printableAreas && product.printableAreas[placement]) ||
@@ -96,6 +101,15 @@ export default function DesignUploadPreview({
           <span className="border border-black bg-black px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.12em] text-white">
             {placement}
           </span>
+          {activeColorLabel ? (
+            <span className="inline-flex items-center gap-1.5 border border-neutral-300 bg-white px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.12em] text-black">
+              <span
+                className="inline-block h-2.5 w-2.5 rounded-full border border-neutral-300 transition-colors duration-200"
+                style={{ backgroundColor: colorPreview.colorMeta.hex }}
+              />
+              {activeColorLabel}
+            </span>
+          ) : null}
         </div>
       </div>
 
@@ -109,11 +123,30 @@ export default function DesignUploadPreview({
           style={{ transform: `scale(${zoom})`, transition: 'transform 150ms ease' }}
           className="relative h-full w-full"
         >
-          <ImageWithFallback
-            src={product.image}
-            alt={product.title}
-            className="h-full w-full object-cover"
-          />
+          <div
+            className="relative h-full w-full transition-[filter] duration-300"
+            style={{ filter: colorPreview.imageFilter }}
+          >
+            <ImageWithFallback
+              key={colorPreview.resolvedImage}
+              src={colorPreview.resolvedImage}
+              alt={`${product.title}${activeColorLabel ? ` — ${activeColorLabel}` : ''}`}
+              className="h-full w-full object-cover"
+            />
+            {colorPreview.overlayStyle ? (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 transition-colors duration-300"
+                style={{
+                  ...colorPreview.overlayStyle,
+                  WebkitMaskImage:
+                    'radial-gradient(ellipse 68% 76% at 50% 52%, black 55%, transparent 100%)',
+                  maskImage:
+                    'radial-gradient(ellipse 68% 76% at 50% 52%, black 55%, transparent 100%)',
+                }}
+              />
+            ) : null}
+          </div>
 
           <div
             ref={areaRef}

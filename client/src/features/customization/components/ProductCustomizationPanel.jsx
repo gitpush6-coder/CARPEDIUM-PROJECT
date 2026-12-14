@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import Button from '../../../components/ui/Button.jsx';
 import { formatCurrency } from '../../../utils/formatCurrency.js';
+import { getColorMeta } from '../utils/garmentColors.js';
 
 const FONT_FAMILIES = ['Inter, sans-serif', 'Georgia, serif', 'Courier New, monospace', 'Impact, sans-serif'];
 
@@ -114,22 +115,44 @@ export default function ProductCustomizationPanel({
         </div>
 
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-black">3. Color</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-black">3. Color</p>
+            {selectedColor ? (
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-neutral-600">
+                <span
+                  className="inline-block h-2.5 w-2.5 rounded-full border border-neutral-300 transition-colors duration-200"
+                  style={{ backgroundColor: getColorMeta(selectedColor).hex }}
+                />
+                {selectedColor}
+              </span>
+            ) : null}
+          </div>
           <div className="mt-2 flex flex-wrap gap-2">
-            {selectedProduct.colors.map((color) => (
-              <button
-                key={color}
-                type="button"
-                onClick={() => onSelectColor(color)}
-                className={`border px-3 py-1.5 text-xs font-medium ${
-                  selectedColor === color
-                    ? 'border-black bg-black text-white'
-                    : 'border-neutral-300 bg-white text-black hover:border-black'
-                }`}
-              >
-                {color}
-              </button>
-            ))}
+            {selectedProduct.colors.map((color) => {
+              const colorMeta = getColorMeta(color);
+              const isSelected = selectedColor === color;
+              return (
+                <button
+                  key={color}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => onSelectColor(color)}
+                  className={`inline-flex items-center gap-2 border px-3 py-1.5 text-xs font-medium transition-all duration-200 ${
+                    isSelected
+                      ? 'border-black bg-black text-white shadow-sm'
+                      : 'border-neutral-300 bg-white text-black hover:border-black'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-3.5 w-3.5 rounded-full border transition-transform duration-200 ${
+                      isSelected ? 'scale-105 border-white/60' : 'border-neutral-300'
+                    }`}
+                    style={{ backgroundColor: colorMeta.hex }}
+                  />
+                  {color}
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>
