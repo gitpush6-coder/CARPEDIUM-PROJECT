@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { Minus, Plus, ShoppingBag, Trash2, Package } from 'lucide-react';
 import Button from '../../../components/ui/Button.jsx';
-import ImageWithFallback from '../../../components/ui/ImageWithFallback.jsx';
+import CustomizedProductPreview from '../../customization/components/CustomizedProductPreview.jsx';
 import EmptyState from '../../../components/common/EmptyState.jsx';
 import {
   selectCartItems,
@@ -152,10 +152,17 @@ export default function CartPage() {
                   to={`/product/${item.slug}`}
                   className="h-24 w-20 shrink-0 overflow-hidden border border-neutral-200 bg-neutral-100"
                 >
-                  <ImageWithFallback
-                    src={item.image}
-                    alt={item.title}
-                    className="h-full w-full object-cover"
+                  <CustomizedProductPreview
+                    productImage={item.image}
+                    productGallery={item.gallery}
+                    productTitle={item.title}
+                    productSlug={item.slug}
+                    color={item.color}
+                    placement={item.customization?.placement}
+                    printableArea={item.customization?.printableArea}
+                    elements={item.customization?.elements || []}
+                    designId={item.customization?.designId}
+                    className="relative h-full w-full overflow-hidden bg-neutral-50"
                   />
                 </Link>
                 <div>

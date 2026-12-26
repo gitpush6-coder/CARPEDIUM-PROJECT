@@ -1,7 +1,7 @@
 import { env } from '../config/environment.js';
-import { AppError } from '../utils/apiError.js';
 import { localPrivateStorage } from './providers/localPrivateStorage.js';
 import { s3PrivateStorage } from './providers/s3PrivateStorage.js';
+import { gridFsPrivateStorage } from './providers/gridFsPrivateStorage.js';
 
 export const TEMP_STORAGE_UNAVAILABLE_MESSAGE =
   'Custom design uploads and downloads are temporarily unavailable while Cloudflare R2 cloud storage is being configured. All other storefront features remain active.';
@@ -12,33 +12,28 @@ const PROVIDERS = {
   local: localPrivateStorage,
   r2: s3PrivateStorage,
   s3: s3PrivateStorage,
+  gridfs: gridFsPrivateStorage,
 };
 
 export function isProductionStorageDisabled() {
-  return (env.isVercel || env.nodeEnv === 'production') && !env.storage.isConfigured;
+  const requested = String(env.storageProvider || '').trim().toLowerCase();
+  return (
+    (env.isVercel || env.nodeEnv === 'production') &&
+    (requested === 'r2' || requested === 's3') &&
+    !env.storage.isConfigured
+  );
 }
 
 export function getActiveStorageProvider() {
-  if (isProductionStorageDisabled()) {
-    throw new AppError(TEMP_STORAGE_UNAVAILABLE_MESSAGE, 503, { expose: true });
-  }
-
-  const requested = String(env.storageProvider || '').trim().toLowerCase();
-  if (requested === 'r2' || requested === 's3') {
-    return env.storage.isConfigured ? s3PrivateStorage : localPrivateStorage;
-  }
-
-  return localPrivateStorage;
+  return gridFsPrivateStorage;
 }
 
 export function getStorageProviderByName(providerName) {
-  if (isProductionStorageDisabled()) {
-    throw new AppError(TEMP_STORAGE_UNAVAILABLE_MESSAGE, 503, { expose: true });
-  }
+  const normalized = String(providerName || '').trim().toLowerCase();
+  if (normalized === 'gridfs') return gridFsPrivateStorage;
 
   if (!providerName) {
-    return env.storage.isConfigured ? s3PrivateStorage : localPrivateStorage;
+    return gridFsPrivateStorage;
   }
-  const normalized = String(providerName).trim().toLowerCase();
   return PROVIDERS[normalized] || localPrivateStorage;
 }

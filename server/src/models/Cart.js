@@ -28,10 +28,21 @@ const cartItemSchema = new mongoose.Schema(
       ref: 'CustomDesign',
       default: null,
     },
+    designReferences: [{
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'CustomDesign',
+    }],
     customization: {
       placement: { type: String, trim: true, default: '' },
       printMethod: { type: String, trim: true, default: '' },
       originalFilename: { type: String, trim: true, default: '' },
+      designIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'CustomDesign' }],
+      printableArea: {
+        x: { type: Number },
+        y: { type: Number },
+        width: { type: Number },
+        height: { type: Number },
+      },
       notes: { type: String, trim: true, default: '' },
       transform: {
         x: { type: Number, default: 0 },

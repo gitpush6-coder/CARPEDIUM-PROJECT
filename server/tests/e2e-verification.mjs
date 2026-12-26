@@ -128,13 +128,11 @@ async function runTests() {
     );
 
     const dirtySvg = Buffer.from('<svg onclick="alert(1)"><script>evil()</script><rect /></svg>');
-    const cleanSvg = validateAndInspectDesignFile({
-      buffer: dirtySvg,
-      mimetype: 'image/svg+xml',
-    });
-    assert.ok(!cleanSvg.buffer.toString('utf8').includes('<script'));
-    assert.ok(!cleanSvg.buffer.toString('utf8').includes('onclick'));
-    console.log('[PASS] PDF magic-byte check, SVG sanitization, SHA-256 & private storage preservation');
+    assert.throws(
+      () => validateAndInspectDesignFile({ buffer: dirtySvg, mimetype: 'image/svg+xml' }),
+      /disallowed active script/
+    );
+    console.log('[PASS] PDF magic-byte check, unsafe SVG rejection, SHA-256 & private storage preservation');
 
     // 7. Payment gateway unconfigured guard & HMAC verification helper
     assert.equal(isRazorpayConfigured(), false);

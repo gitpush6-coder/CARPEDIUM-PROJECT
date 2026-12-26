@@ -324,6 +324,7 @@ export default function CustomizePage() {
   const handleAddToCart = async () => {
     if (!selectedProduct) return;
     const primaryDesign = elements.find((el) => el.designId) || null;
+    const designIds = [...new Set(elements.map((element) => element.designId).filter(Boolean))];
     const summaryName =
       primaryDesign?.name ||
       (elements.length > 0 ? `Custom Design (${elements.length} layers)` : null);
@@ -342,6 +343,7 @@ export default function CustomizePage() {
           elements.length > 0
             ? {
                 designId: primaryDesign?.designId || null,
+                designIds,
                 fileName: summaryName,
                 placement,
                 printMethod,

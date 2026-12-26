@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { Package, Truck, CheckCircle2, Clock, MapPin, ChevronDown, ChevronUp, RefreshCw } from 'lucide-react';
 import Button from '../../../components/ui/Button.jsx';
-import ImageWithFallback from '../../../components/ui/ImageWithFallback.jsx';
+import CustomizedProductPreview from '../../customization/components/CustomizedProductPreview.jsx';
 import ApiErrorBanner from '../../../components/common/ApiErrorBanner.jsx';
 import PageLoader from '../../../components/common/PageLoader.jsx';
 import { formatCurrency } from '../../../utils/formatCurrency.js';
@@ -171,10 +171,17 @@ export default function OrdersPage() {
                     <div key={item._id || idx} className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0">
                       <div className="flex items-center gap-4">
                         <div className="h-16 w-14 shrink-0 overflow-hidden border border-neutral-200 bg-neutral-100">
-                          <ImageWithFallback
-                            src={item.productSnapshot?.image || '/images/product-tee-black.svg'}
-                            alt={item.productSnapshot?.name || 'Product'}
-                            className="h-full w-full object-cover"
+                          <CustomizedProductPreview
+                            productImage={item.productSnapshot?.image}
+                            productGallery={item.productSnapshot?.gallery}
+                            productTitle={item.productSnapshot?.name}
+                            productSlug={item.productSnapshot?.slug}
+                            color={item.color}
+                            placement={item.customizationSnapshot?.placement}
+                            printableArea={item.customizationSnapshot?.printableArea}
+                            elements={item.customizationSnapshot?.elements || []}
+                            designId={item.customizationSnapshot?.designIds?.[0] || item.designReference?._id || item.designReference}
+                            className="relative h-full w-full overflow-hidden bg-neutral-100"
                           />
                         </div>
                         <div className="text-xs">

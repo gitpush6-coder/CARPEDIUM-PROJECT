@@ -7,6 +7,7 @@
     "dev": "nodemon --watch src --delay 300ms src/server.js",
     "start": "node src/server.js",
     "test:storage": "node tests/design-storage.test.mjs",
+    "test:customization:atlas": "node tests/customization-flow-atlas-live.mjs",
     "migrate:r2": "node scripts/migrate-designs-to-r2.mjs"
   },
   "dependencies": {

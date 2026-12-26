@@ -5,6 +5,7 @@ import { CheckCircle2, MapPin, ShieldCheck, Trash2, Smartphone, CreditCard } fro
 import Button from '../../../components/ui/Button.jsx';
 import Input from '../../../components/ui/Input.jsx';
 import RazorpayPaymentModal from '../components/RazorpayPaymentModal.jsx';
+import CustomizedProductPreview from '../../customization/components/CustomizedProductPreview.jsx';
 import {
   selectCartItems,
   selectCartSubtotal,
@@ -595,6 +596,18 @@ export default function CheckoutPage() {
             <div className="mt-4 max-h-60 space-y-3 overflow-y-auto border-b border-neutral-200 pb-4 text-xs">
               {items.map((item) => (
                 <div key={item.key} className="flex items-start justify-between gap-3">
+                  <CustomizedProductPreview
+                    productImage={item.image}
+                    productGallery={item.gallery}
+                    productTitle={item.title}
+                    productSlug={item.slug}
+                    color={item.color}
+                    placement={item.customization?.placement}
+                    printableArea={item.customization?.printableArea}
+                    elements={item.customization?.elements || []}
+                    designId={item.customization?.designId}
+                    className="relative h-16 w-12 shrink-0 overflow-hidden border border-neutral-200 bg-white"
+                  />
                   <div className="min-w-0 flex-1">
                     <p className="font-medium text-black">
                       {item.quantity} x {item.title}

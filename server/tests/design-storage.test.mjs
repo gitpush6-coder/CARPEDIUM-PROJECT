@@ -13,10 +13,8 @@ import {
 import CustomDesign from '../src/models/CustomDesign.js';
 import { env } from '../src/config/environment.js';
 import {
-  TEMP_STORAGE_UNAVAILABLE_MESSAGE,
   getActiveStorageProvider,
   getStorageProviderByName,
-  isProductionStorageDisabled,
 } from '../src/storage/designStorage.js';
 import { createS3PrivateStorage } from '../src/storage/providers/s3PrivateStorage.js';
 import { inspectDesignBuffer } from '../src/utils/fileSignature.js';
@@ -267,7 +265,7 @@ async function runTests() {
     inspectDesignBuffer({ buffer: dirtySvg, mimeType: 'image/svg+xml' });
   }, /disallowed active script/);
 
-  // 7. Verify production storage safety guard blocks local/tmp storage when R2 is unconfigured
+  // 7. New uploads use persistent GridFS even when legacy R2 is not configured
   const prevNodeEnv = env.nodeEnv;
   const prevIsVercel = env.isVercel;
   const prevConfigured = env.storage.isConfigured;
@@ -275,11 +273,7 @@ async function runTests() {
     env.nodeEnv = 'production';
     env.isVercel = true;
     env.storage.isConfigured = false;
-    assert.equal(isProductionStorageDisabled(), true);
-    assert.throws(
-      () => getActiveStorageProvider(),
-      (err) => err?.statusCode === 503 && err?.message === TEMP_STORAGE_UNAVAILABLE_MESSAGE
-    );
+    assert.equal(getActiveStorageProvider().providerName, 'gridfs');
   } finally {
     env.nodeEnv = prevNodeEnv;
     env.isVercel = prevIsVercel;

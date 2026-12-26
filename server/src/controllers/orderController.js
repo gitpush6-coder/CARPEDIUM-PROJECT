@@ -76,13 +76,27 @@ async function buildPricedOrderItems(cartItems, userId) {
       );
     }
 
-    let designDoc = null;
-    if (item.design) {
-      designDoc = await CustomDesign.findById(item.design);
-      if (!designDoc || designDoc.user?.toString() !== userId.toString()) {
-        throw new AppError('Invalid or unauthorized custom design reference in cart', 403);
-      }
+    const designIds = [...new Set([
+      item.design,
+      ...(item.designReferences || []),
+      ...(item.customization?.designIds || []),
+      ...(item.customization?.elements || []).map((element) => element.designId),
+    ].filter(Boolean).map(String))];
+    for (const designId of designIds) assertValidObjectId(designId, 'design ID');
+    const designDocs = designIds.length
+      ? await CustomDesign.find({ _id: { $in: designIds } })
+      : [];
+    if (
+      designDocs.length !== designIds.length ||
+      designDocs.some((design) => design.user?.toString() !== userId.toString())
+    ) {
+      throw new AppError('Invalid or unauthorized custom design reference in cart', 403);
     }
+    const designDoc =
+      designDocs.find((design) => design._id.toString() === String(item.design)) || designDocs[0] || null;
+    const placement = item.customization?.placement || designDoc?.placement || '';
+    const printableArea =
+      product.printableAreas?.get?.(placement) || product.printableAreas?.[placement] || null;
 
     const hasCustomDesign =
       Boolean(designDoc) || Boolean(item.customization?.elements?.length);
@@ -102,6 +116,7 @@ async function buildPricedOrderItems(cartItems, userId) {
         slug: product.slug,
         SKU: product.SKU,
         image: product.images?.[0] || '',
+        gallery: product.images || [],
         basePrice: product.price,
       },
       size: item.size,
@@ -109,13 +124,23 @@ async function buildPricedOrderItems(cartItems, userId) {
       quantity: item.quantity,
       unitPrice: pricing.unitPrice,
       designReference: designDoc?._id || null,
+      designReferences: designDocs.map((design) => design._id),
       customizationSnapshot: hasCustomDesign
         ? {
-            placement: item.customization?.placement || designDoc?.placement || '',
+            placement,
             printMethod: item.customization?.printMethod || designDoc?.printMethod || '',
             originalFilename: designDoc?.originalFilename || '',
             notes: item.customization?.notes || designDoc?.notes || '',
             transform: item.customization?.transform || designDoc?.transform,
+            designIds: designDocs.map((design) => design._id),
+            printableArea: printableArea
+              ? {
+                  x: printableArea.x,
+                  y: printableArea.y,
+                  width: printableArea.width,
+                  height: printableArea.height,
+                }
+              : undefined,
             elements: Array.isArray(item.customization?.elements)
               ? item.customization.elements
               : [],
@@ -225,7 +250,11 @@ export const createOrder = asyncHandler(async (req, res) => {
   // Decrement inventory and link custom designs permanently to this order
   for (const item of pricedItems) {
     await Product.findByIdAndUpdate(item.product, { $inc: { inventory: -item.quantity } });
-    if (item.designReference) {
+    if (item.designReferences?.length) {
+      await CustomDesign.updateMany({ _id: { $in: item.designReferences } }, {
+        $set: { order: order._id, status: 'ordered' },
+      });
+    } else if (item.designReference) {
       await CustomDesign.findByIdAndUpdate(item.designReference, {
         $set: { order: order._id, status: 'ordered' },
       });
@@ -257,10 +286,9 @@ export const getMyOrders = asyncHandler(async (req, res) => {
 
 export const getOrderById = asyncHandler(async (req, res) => {
   assertValidObjectId(req.params.id, 'order ID');
-  const order = await Order.findById(req.params.id).populate(
-    'items.designReference',
-    'originalFilename mimeType fileSize sha256 placement printMethod'
-  );
+  const order = await Order.findById(req.params.id)
+    .populate('items.designReference', 'originalFilename mimeType fileSize sha256 placement printMethod')
+    .populate('items.designReferences', 'originalFilename mimeType fileSize sha256 storageProvider storageKey storageId');
   if (!order) {
     throw new AppError('Order not found', 404);
   }

@@ -12,6 +12,7 @@ const orderItemSchema = new mongoose.Schema(
       slug: { type: String, required: true },
       SKU: { type: String, required: true },
       image: { type: String, default: '' },
+      gallery: { type: [String], default: [] },
       basePrice: { type: Number, required: true },
     },
     size: { type: String, required: true },
@@ -23,10 +24,21 @@ const orderItemSchema = new mongoose.Schema(
       ref: 'CustomDesign',
       default: null,
     },
+    designReferences: [{
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'CustomDesign',
+    }],
     customizationSnapshot: {
       placement: { type: String, default: '' },
       printMethod: { type: String, default: '' },
       originalFilename: { type: String, default: '' },
+      designIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'CustomDesign' }],
+      printableArea: {
+        x: { type: Number },
+        y: { type: Number },
+        width: { type: Number },
+        height: { type: Number },
+      },
       notes: { type: String, default: '' },
       transform: {
         x: { type: Number, default: 0 },

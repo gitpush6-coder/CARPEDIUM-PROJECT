@@ -70,7 +70,7 @@ export const env = {
   allowedOrigins,
   uploadStorageDir: process.env.UPLOAD_STORAGE_DIR || '',
   storageProvider: (
-    process.env.STORAGE_PROVIDER || (hasR2Config ? 'r2' : 'local-private')
+    process.env.STORAGE_PROVIDER || 'gridfs'
   ).trim(),
   storage: {
     r2AccountId,

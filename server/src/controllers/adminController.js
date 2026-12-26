@@ -246,7 +246,8 @@ export const adminGetOrderById = asyncHandler(async (req, res) => {
   assertValidObjectId(req.params.id, 'order ID');
   const order = await Order.findById(req.params.id)
     .populate('user', 'name email phone')
-    .populate('items.designReference');
+    .populate('items.designReference')
+    .populate('items.designReferences');
   if (!order) throw new AppError('Order not found', 404);
   res.status(200).json({ success: true, data: { order } });
 });

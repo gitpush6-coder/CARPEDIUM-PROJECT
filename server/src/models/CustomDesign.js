@@ -35,9 +35,13 @@ const customDesignSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    storageId: {
+      type: mongoose.Schema.Types.ObjectId,
+      default: null,
+    },
     storageProvider: {
       type: String,
-      enum: ['local-private', 'vercel-tmp-ephemeral', 'r2', 's3'],
+      enum: ['local-private', 'vercel-tmp-ephemeral', 'r2', 's3', 'gridfs'],
       default: 'local-private',
     },
     uploadTicketId: {

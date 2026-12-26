@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Eye, ShoppingCart } from 'lucide-react';
+import CustomizedProductPreview from '../../customization/components/CustomizedProductPreview.jsx';
+import DesignDownloadButton from '../../customization/components/DesignDownloadButton.jsx';
 import { AdminPageHeader, AdminCard, AdminStatusBadge, AdminEmptyState } from '../components/AdminUI.jsx';
 import Modal from '../../../components/ui/Modal.jsx';
 import { formatCurrency } from '../../../utils/formatCurrency.js';
@@ -197,6 +199,18 @@ export default function AdminOrdersPage() {
               {(selectedOrder.items || []).map((item, idx) => (
                 <div key={idx} className="flex items-start justify-between border-b border-slate-100 pb-2">
                   <div>
+                    <CustomizedProductPreview
+                      productImage={item.productSnapshot?.image}
+                      productGallery={item.productSnapshot?.gallery}
+                      productTitle={item.productSnapshot?.name}
+                      productSlug={item.productSnapshot?.slug}
+                      color={item.color}
+                      placement={item.customizationSnapshot?.placement}
+                      printableArea={item.customizationSnapshot?.printableArea}
+                      elements={item.customizationSnapshot?.elements || []}
+                      designId={item.customizationSnapshot?.designIds?.[0] || item.designReference?._id || item.designReference}
+                      className="relative mb-2 h-28 w-20 overflow-hidden border border-slate-200 bg-white"
+                    />
                     <p className="font-semibold text-slate-900">
                       {item.quantity} x {item.productSnapshot?.name} ({item.size} / {item.color})
                     </p>
@@ -205,6 +219,24 @@ export default function AdminOrdersPage() {
                         Design: {item.customizationSnapshot.originalFilename} ({item.customizationSnapshot.placement})
                       </p>
                     )}
+                    {[...new Set([
+                      ...(item.designReferences || []).map((design) => design?._id || design),
+                      ...(item.customizationSnapshot?.designIds || []),
+                      ...(item.customizationSnapshot?.elements || []).map((element) => element.designId),
+                      item.designReference?._id || item.designReference,
+                    ].filter(Boolean).map(String))].map((designId) => {
+                      const layer = (item.customizationSnapshot?.elements || []).find(
+                        (element) => String(element.designId || '') === designId
+                      );
+                      return (
+                        <DesignDownloadButton
+                          key={designId}
+                          designId={designId}
+                          filename={layer?.name || item.customizationSnapshot?.originalFilename || 'custom-design'}
+                          admin
+                        />
+                      );
+                    })}
                   </div>
                   <span className="font-semibold">{formatCurrency(item.unitPrice * item.quantity)}</span>
                 </div>

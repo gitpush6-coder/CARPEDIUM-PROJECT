@@ -41,6 +41,7 @@ function buildCartKey(productId, size, color, customization) {
             scale: Number((el.scale || 1).toFixed(2)),
             rotation: Math.round(el.rotation || 0),
             fileName: el.fileName || '',
+            designId: el.designId || '',
           }))
         )
       : '';
@@ -66,6 +67,7 @@ export function mapServerCart(data) {
       title: item.product?.name || 'Product',
       price: item.unitPrice,
       image: item.product?.images?.[0] || '',
+      gallery: item.product?.images || [],
       size: item.size,
       color: item.color,
       quantity: item.quantity,
@@ -74,6 +76,9 @@ export function mapServerCart(data) {
             ...item.customization,
             fileName: derivedFileName,
             designId: item.design || null,
+            designIds: (item.designReferences || item.customization.designIds || []).map((id) =>
+              typeof id === 'object' ? String(id._id || id) : String(id)
+            ),
           }
         : null,
     };

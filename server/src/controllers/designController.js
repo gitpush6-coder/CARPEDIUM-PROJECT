@@ -1,11 +1,10 @@
 import crypto from 'node:crypto';
+import { pipeline } from 'node:stream/promises';
 import CustomDesign from '../models/CustomDesign.js';
 import { env } from '../config/environment.js';
 import {
-  TEMP_STORAGE_UNAVAILABLE_MESSAGE,
   getActiveStorageProvider,
   getStorageProviderByName,
-  isProductionStorageDisabled,
 } from '../storage/designStorage.js';
 import {
   MIME_EXTENSION_MAP,
@@ -79,11 +78,32 @@ export function resolveDesignStorage(design) {
 }
 
 export async function sendSecureDesignDownload(design, res) {
-  if (isProductionStorageDisabled()) {
-    throw new AppError(TEMP_STORAGE_UNAVAILABLE_MESSAGE, 503, { expose: true });
-  }
   const storage = resolveDesignStorage(design);
   const safeFilename = String(design.originalFilename || 'design').replace(/"/g, '');
+
+  if (storage.providerName === 'gridfs') {
+    const storageId = design.storageId || design.storageKey;
+    const file = await storage.verifyFile(storageId, design.sha256);
+    if (Number(design.fileSize) !== file.contentLength) {
+      throw new AppError('Stored design integrity check failed', 500);
+    }
+    res.setHeader('Content-Type', design.mimeType || file.contentType);
+    res.setHeader('Content-Disposition', `attachment; filename="${safeFilename}"`);
+    res.setHeader('Content-Length', String(file.contentLength));
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'");
+    try {
+      await pipeline(storage.createReadStream(storageId), res);
+    } catch (error) {
+      if (res.headersSent) {
+        res.destroy(error);
+        return;
+      }
+      throw error;
+    }
+    return;
+  }
 
   if (
     typeof storage.createPresignedDownloadUrl === 'function' &&
@@ -205,6 +225,7 @@ export async function finalizePresignedDesignObject({
     mimeType: inspected.mimeType,
     fileSize: inspected.buffer.length,
     storageKey: promoted.storageKey,
+    storageId: promoted.storageId || null,
     storageProvider: storage.providerName,
     uploadTicketId: ticket.ticketId || null,
     sha256: promoted.sha256,
@@ -224,9 +245,6 @@ export async function finalizePresignedDesignObject({
 }
 
 export const createPresignedDesignUpload = asyncHandler(async (req, res) => {
-  if (isProductionStorageDisabled()) {
-    throw new AppError(TEMP_STORAGE_UNAVAILABLE_MESSAGE, 503, { expose: true });
-  }
   const owner = getOwnerFilter(req);
   if (!owner) {
     throw new AppError('Authentication or valid guest session is required to upload a design', 401);
@@ -288,9 +306,6 @@ export const createPresignedDesignUpload = asyncHandler(async (req, res) => {
 });
 
 export const completePresignedDesignUpload = asyncHandler(async (req, res) => {
-  if (isProductionStorageDisabled()) {
-    throw new AppError(TEMP_STORAGE_UNAVAILABLE_MESSAGE, 503, { expose: true });
-  }
   const owner = getOwnerFilter(req);
   if (!owner) {
     throw new AppError('Authentication or valid guest session is required to upload a design', 401);
@@ -335,9 +350,6 @@ export const completePresignedDesignUpload = asyncHandler(async (req, res) => {
 });
 
 export const uploadDesign = asyncHandler(async (req, res) => {
-  if (isProductionStorageDisabled()) {
-    throw new AppError(TEMP_STORAGE_UNAVAILABLE_MESSAGE, 503, { expose: true });
-  }
   const owner = getOwnerFilter(req);
   if (!owner) {
     throw new AppError('Authentication or valid guest session is required to upload a design', 401);
@@ -349,6 +361,7 @@ export const uploadDesign = asyncHandler(async (req, res) => {
     buffer: inspected.buffer,
     extension: inspected.extension,
     mimeType: inspected.mimeType,
+    originalFilename: req.file.originalname,
   });
 
   const {
@@ -366,13 +379,16 @@ export const uploadDesign = asyncHandler(async (req, res) => {
     assertValidObjectId(productId, 'product ID');
   }
 
-  const design = await CustomDesign.create({
+  let design;
+  try {
+    design = await CustomDesign.create({
     ...owner,
     originalFilename: req.file.originalname.slice(0, 255),
     storedFilename: saved.storedFilename,
     mimeType: inspected.mimeType,
     fileSize: inspected.buffer.length,
     storageKey: saved.storageKey,
+    storageId: saved.storageId || null,
     storageProvider: storage.providerName,
     sha256: saved.sha256,
     associatedProduct: productId || null,
@@ -385,7 +401,13 @@ export const uploadDesign = asyncHandler(async (req, res) => {
       rotation: Number(transformRotation) || 0,
     },
     notes: String(notes || '').slice(0, 500),
-  });
+    });
+  } catch (error) {
+    if (storage.providerName === 'gridfs') {
+      await storage.deleteFile(saved.storageId).catch(() => {});
+    }
+    throw error;
+  }
 
   res.status(201).json({
     success: true,
@@ -437,11 +459,10 @@ export const deleteDesign = asyncHandler(async (req, res) => {
     throw new AppError('Cannot delete a design linked to an order', 409);
   }
 
-  if (isProductionStorageDisabled()) {
-    throw new AppError(TEMP_STORAGE_UNAVAILABLE_MESSAGE, 503, { expose: true });
-  }
   const storage = resolveDesignStorage(design);
-  await storage.deleteFile(design.storageKey);
+  await storage.deleteFile(
+    design.storageProvider === 'gridfs' ? design.storageId || design.storageKey : design.storageKey
+  );
   await design.deleteOne();
 
   res.status(200).json({

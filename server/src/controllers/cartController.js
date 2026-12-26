@@ -30,7 +30,10 @@ async function formatCartResponse(cart) {
   if (!cart) {
     return { items: [], couponCode: null, summary: calculateCartTotals([]) };
   }
-  await cart.populate('items.product', 'name slug SKU images price inventory sizes colors isCustomizable');
+  await cart.populate(
+    'items.product',
+    'name slug SKU images price inventory sizes colors isCustomizable printableAreas'
+  );
   const coupon = await loadActiveCoupon(cart.couponCode);
   const summary = calculateCartTotals(cart.items, { coupon });
   return {
@@ -74,19 +77,30 @@ export const addCartItem = asyncHandler(async (req, res) => {
   const chosenSize = size || product.sizes[0] || 'M';
   const chosenColor = color || product.colors[0] || 'Jet Black';
 
-  let designDoc = null;
-  if (designId) {
-    assertValidObjectId(designId, 'design ID');
-    designDoc = await CustomDesign.findById(designId);
-    if (!designDoc) {
-      throw new AppError('Custom design not found', 404);
-    }
-    const ownedByUser = req.user && designDoc.user?.toString() === req.user._id.toString();
-    const ownedByGuest = isGuest && designDoc.guestId === guestId;
+  const requestedDesignIds = [...new Set([
+    designId,
+    ...(Array.isArray(customization?.designIds) ? customization.designIds : []),
+    ...(Array.isArray(customization?.elements)
+      ? customization.elements.map((element) => element.designId)
+      : []),
+  ].filter(Boolean).map(String))];
+  for (const id of requestedDesignIds) assertValidObjectId(id, 'design ID');
+  const designDocs = requestedDesignIds.length
+    ? await CustomDesign.find({ _id: { $in: requestedDesignIds } })
+    : [];
+  if (designDocs.length !== requestedDesignIds.length) {
+    throw new AppError('Custom design not found', 404);
+  }
+  for (const design of designDocs) {
+    const ownedByUser = req.user && design.user?.toString() === req.user._id.toString();
+    const ownedByGuest = isGuest && design.guestId === guestId;
     if (!ownedByUser && !ownedByGuest) {
       throw new AppError('Forbidden: design does not belong to this session', 403);
     }
   }
+  const designDoc =
+    designDocs.find((design) => design._id.toString() === String(designId)) || designDocs[0] || null;
+  const designReferences = designDocs.map((design) => design._id);
 
   const hasCustomDesign = Boolean(designDoc) || Boolean(customization?.elements?.length);
   const placement = customization?.placement || designDoc?.placement || '';
@@ -115,6 +129,10 @@ export const addCartItem = asyncHandler(async (req, res) => {
       item.color === chosenColor &&
       (item.design?.toString() || null) === (designDoc?._id?.toString() || null);
     if (!sameBasic) return false;
+    if (
+      JSON.stringify((item.designReferences || []).map(String)) !==
+      JSON.stringify(designReferences.map(String))
+    ) return false;
     return (
       (item.customization?.placement || '') === placement &&
       (item.customization?.printMethod || '') === printMethod &&
@@ -130,6 +148,7 @@ export const addCartItem = asyncHandler(async (req, res) => {
     }
     cart.items[existingIndex].quantity = nextQty;
     cart.items[existingIndex].unitPrice = pricing.unitPrice;
+    cart.items[existingIndex].designReferences = designReferences;
   } else {
     cart.items.push({
       product: product._id,
@@ -137,11 +156,15 @@ export const addCartItem = asyncHandler(async (req, res) => {
       color: chosenColor,
       quantity: qty,
       design: designDoc?._id || null,
+      designReferences,
       customization: hasCustomDesign
         ? {
             placement,
             printMethod,
             originalFilename: designDoc?.originalFilename || '',
+            designIds: designReferences,
+            printableArea:
+              product.printableAreas?.get?.(placement) || product.printableAreas?.[placement] || undefined,
             notes: customization?.notes || designDoc?.notes || '',
             transform: customization?.transform || designDoc?.transform,
             elements: Array.isArray(customization?.elements) ? customization.elements : [],
@@ -151,10 +174,10 @@ export const addCartItem = asyncHandler(async (req, res) => {
     });
   }
 
-  if (designDoc && designDoc.status === 'uploaded') {
-    designDoc.status = 'attached_to_cart';
-    await designDoc.save();
+  for (const design of designDocs) {
+    if (design.status === 'uploaded') design.status = 'attached_to_cart';
   }
+  if (designDocs.length) await Promise.all(designDocs.map((design) => design.save()));
 
   await cart.save();
   const data = await formatCartResponse(cart);
