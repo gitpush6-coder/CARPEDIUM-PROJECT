@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600" role="img" aria-label="Streetwear Drop heavyweight showcase poster">
+  <defs>
+    <linearGradient id="dropBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#141414" />
+      <stop offset="55%" stop-color="#1f242d" />
+      <stop offset="100%" stop-color="#09090b" />
+    </linearGradient>
+    <radialGradient id="dropGlow" cx="50%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#f97316" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#000000" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#dropBg)" />
+  <rect width="800" height="600" fill="url(#dropGlow)" />
+  <rect x="32" y="32" width="736" height="536" fill="none" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1" />
+  <text x="400" y="294" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="600" letter-spacing="5" fill="#f5f5f5" fill-opacity="0.72">CARPE DIEM · STREETWEAR DROP</text>
+  <text x="400" y="322" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" letter-spacing="3" fill="#fb923c" fill-opacity="0.8">HEAVYWEIGHT ARCHIVAL SILHOUETTES</text>
+</svg>

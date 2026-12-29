@@ -258,6 +258,234 @@
   }
 }
 
+@keyframes cd-hero-badge {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes cd-hero-word {
+  from {
+    transform: translate3d(0, 100%, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes cd-hero-subtext {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 20px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes cd-hero-underline {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes cd-kinetic-even {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 110%, 0) scale(1.08) skewY(5deg);
+  }
+  70% {
+    opacity: 1;
+    transform: translate3d(0, -3%, 0) scale(0.99) skewY(-1deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) skewY(0deg);
+  }
+}
+
+@keyframes cd-kinetic-odd {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -110%, 0) scale(1.08) skewY(-5deg);
+  }
+  70% {
+    opacity: 1;
+    transform: translate3d(0, 3%, 0) scale(0.99) skewY(1deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) skewY(0deg);
+  }
+}
+
+@keyframes cd-kinetic-ripple {
+  0%, 36%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    color: #0a0a0a;
+  }
+  14% {
+    transform: translate3d(0, -8px, 0) scale(1.06);
+    color: #f97316;
+  }
+  26% {
+    transform: translate3d(0, 1px, 0) scale(0.99);
+    color: #ea580c;
+  }
+}
+
+@keyframes cd-kinetic-ripple-dot {
+  0%, 36%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    color: #f97316;
+  }
+  14% {
+    transform: translate3d(0, -8px, 0) scale(1.14);
+    color: #0a0a0a;
+  }
+  26% {
+    transform: translate3d(0, 1px, 0) scale(0.98);
+    color: #ea580c;
+  }
+}
+
+@keyframes cd-underline-breathe {
+  0%, 100% {
+    transform: scaleX(1);
+  }
+  50% {
+    transform: scaleX(0.68);
+  }
+}
+
+@keyframes cd-underline-shimmer {
+  0% {
+    transform: translate3d(-120%, 0, 0);
+  }
+  65%, 100% {
+    transform: translate3d(260%, 0, 0);
+  }
+}
+
+@keyframes cd-phrase-spotlight {
+  0%, 38%, 100% {
+    transform: translate3d(0, 0, 0);
+    color: #737373;
+    text-shadow: 0 0 0 transparent;
+  }
+  8%, 27% {
+    transform: translate3d(0, -3px, 0);
+    color: #0a0a0a;
+    text-shadow: 0 0 0.5px #0a0a0a;
+  }
+}
+
+@keyframes cd-phrase-bar {
+  0%, 38%, 100% {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+  8%, 27% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+@keyframes cd-kinetic-phrase {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale(0.97);
+  }
+  75% {
+    opacity: 1;
+    transform: translate3d(0, -1px, 0) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-cd-hero-badge {
+  animation: cd-hero-badge 0.4s cubic-bezier(0.22, 1, 0.36, 1) 1 both;
+}
+
+.animate-cd-hero-word {
+  display: inline-block;
+  animation: cd-hero-word 0.65s cubic-bezier(0.22, 1, 0.36, 1) 1 both;
+}
+
+.animate-cd-hero-subtext {
+  animation: cd-hero-subtext 0.6s cubic-bezier(0.22, 1, 0.36, 1) 1 both;
+}
+
+.animate-cd-hero-underline {
+  transform-origin: left;
+  animation: cd-hero-underline 0.45s cubic-bezier(0.22, 1, 0.36, 1) 1 both;
+}
+
+.animate-cd-kinetic-even {
+  display: inline-block;
+  will-change: transform, opacity;
+  animation: cd-kinetic-even 0.56s cubic-bezier(0.22, 1, 0.36, 1) 1 both;
+}
+
+.animate-cd-kinetic-odd {
+  display: inline-block;
+  will-change: transform, opacity;
+  animation: cd-kinetic-odd 0.56s cubic-bezier(0.22, 1, 0.36, 1) 1 both;
+}
+
+.animate-cd-kinetic-ripple {
+  display: inline-block;
+  will-change: transform, color;
+  animation: cd-kinetic-ripple 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.animate-cd-kinetic-ripple-dot {
+  display: inline-block;
+  will-change: transform, color;
+  animation: cd-kinetic-ripple-dot 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.animate-cd-underline-breathe {
+  transform-origin: left;
+  will-change: transform;
+  animation: cd-underline-breathe 2.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.animate-cd-underline-shimmer {
+  will-change: transform;
+  animation: cd-underline-shimmer 2.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.animate-cd-phrase-spotlight {
+  display: inline-block;
+  will-change: transform, color;
+  animation: cd-phrase-spotlight 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.animate-cd-phrase-bar {
+  transform-origin: left;
+  will-change: transform, opacity;
+  animation: cd-phrase-bar 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.animate-cd-kinetic-phrase {
+  display: inline-block;
+  will-change: transform, opacity;
+  animation: cd-kinetic-phrase 0.48s cubic-bezier(0.22, 1, 0.36, 1) 1 both;
+}
+
 .animate-cd-highlight-sweep {
   animation: cd-highlight-sweep 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
 }

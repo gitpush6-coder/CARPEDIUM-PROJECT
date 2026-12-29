@@ -8,6 +8,7 @@ import { logoutUser } from '../../store/slices/authSlice.js';
 const MOBILE_LINKS = [
   { label: 'Home', to: '/' },
   { label: 'Shop', to: '/shop' },
+  { label: 'Catalog', to: '/catalog' },
   { label: 'Categories', to: '/categories' },
   { label: 'Collections', to: '/collections' },
   { label: 'Customize Your Design', to: '/customize' },

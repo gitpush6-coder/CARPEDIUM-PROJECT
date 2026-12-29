@@ -12,6 +12,7 @@ import { normalizeProduct } from '../../../utils/normalizeProduct.js';
 import { parseApiError } from '../../../utils/apiError.js';
 import { syncAddToCart } from '../../../store/slices/cartSlice.js';
 import { showToast } from '../../../store/slices/uiSlice.js';
+import { resolveColorPreview } from '../../../utils/garmentColors.js';
 import apiClient from '../../../services/apiClient.js';
 
 const ALLOWED_TYPES = [
@@ -33,13 +34,21 @@ export default function CustomizePage() {
   const dispatch = useDispatch();
 
   const initialSlug = searchParams.get('product');
+  const initialSizeParam = searchParams.get('size');
   const initialColorParam = searchParams.get('color');
+  const uploadType = ['image', 'pdf'].includes(searchParams.get('fileType'))
+    ? searchParams.get('fileType')
+    : 'any';
+  const requestedReturnTo = searchParams.get('returnTo') || '';
+  const returnTo = /^\/(catalog|product)\/[^/?#]+$/.test(requestedReturnTo)
+    ? requestedReturnTo
+    : '/shop';
   const [products, setProducts] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [selectedProduct, setSelectedProduct] = useState(null);
-  const [selectedSize, setSelectedSize] = useState('M');
-  const [selectedColor, setSelectedColor] = useState('Jet Black');
+  const [selectedSize, setSelectedSize] = useState('');
+  const [selectedColor, setSelectedColor] = useState('');
   const [placement, setPlacement] = useState('Front Center');
   const [printMethod, setPrintMethod] = useState('DTF High-Def');
   const [notes, setNotes] = useState('');
@@ -53,29 +62,67 @@ export default function CustomizePage() {
   const [fileError, setFileError] = useState('');
 
   useEffect(() => {
+    let active = true;
+    setIsLoading(true);
+    setLoadError(null);
+    setElements([]);
+    setHistory([[]]);
+    setHistoryIndex(0);
+    setActiveElementId(null);
+    setFileError('');
+    setNotes('');
+
     catalogService
-      .getProducts({ customizable: 'true', limit: 50 })
-      .then((data) => {
-        const list = (data?.items || []).map(normalizeProduct);
+      .getAllProducts()
+      .then(async (data) => {
+        if (!active) return;
+        const normalizedAll = (data?.items || []).map(normalizeProduct).filter(Boolean);
+        let list = normalizedAll.filter((p) => p.customizable);
+        let found = list.find((p) => p.slug === initialSlug) || normalizedAll.find((p) => p.slug === initialSlug) || null;
+        if (!found && initialSlug) {
+          try {
+            const rawSingle = await catalogService.getProductBySlug(initialSlug);
+            const single = normalizeProduct(rawSingle);
+            if (single) {
+              found = single;
+              if (!list.some((p) => p.slug === single.slug)) {
+                list = [single, ...list];
+              }
+            }
+          } catch {
+            // Fall through to first customizable item
+          }
+        }
+        if (!active) return;
         setProducts(list);
-        const found = list.find((p) => p.slug === initialSlug) || list[0] || null;
-        setSelectedProduct(found);
-        if (found) {
-          setSelectedSize(found.sizes[0]);
+        const resolved = found || list[0] || null;
+        setSelectedProduct(resolved);
+        if (resolved) {
+          const matchedSize =
+            initialSizeParam &&
+            resolved.sizes.find((s) => s.toLowerCase() === initialSizeParam.toLowerCase());
+          setSelectedSize(matchedSize || resolved.sizes[0] || '');
           const matchedColor =
             initialColorParam &&
-            found.colors.find((c) => c.toLowerCase() === initialColorParam.toLowerCase());
-          setSelectedColor(matchedColor || found.colors[0]);
-          setPlacement(found.printPlacements[0] || 'Front Center');
-          setPrintMethod(found.printMethods[0] || 'DTF High-Def');
+            resolved.colors.find((c) => c.toLowerCase() === initialColorParam.toLowerCase());
+          setSelectedColor(matchedColor || resolved.colors[0] || '');
+          setPlacement(resolved.printPlacements[0] || 'Front Center');
+          setPrintMethod(resolved.printMethods[0] || 'DTF High-Def');
         }
       })
       .catch((err) => {
+        if (!active) return;
         setProducts([]);
         setLoadError(parseApiError(err, 'Unable to load customizable products.'));
       })
-      .finally(() => setIsLoading(false));
-  }, [initialSlug, initialColorParam]);
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [initialSlug, initialSizeParam, initialColorParam]);
 
   const commitElements = (nextElements) => {
     const sliced = history.slice(0, historyIndex + 1);
@@ -103,10 +150,16 @@ export default function CustomizePage() {
     const found = products.find((p) => p.slug === slug);
     if (!found) return;
     setSelectedProduct(found);
-    setSelectedSize(found.sizes[0]);
-    setSelectedColor(found.colors[0]);
+    setSelectedSize(found.sizes[0] || '');
+    setSelectedColor(found.colors[0] || '');
     setPlacement(found.printPlacements[0] || 'Front Center');
     setPrintMethod(found.printMethods[0] || 'DTF High-Def');
+    setElements([]);
+    setHistory([[]]);
+    setHistoryIndex(0);
+    setActiveElementId(null);
+    setFileError('');
+    setNotes('');
   };
 
   const handleFileSelect = async (file) => {
@@ -117,12 +170,17 @@ export default function CustomizePage() {
       return;
     }
 
+    const isPdf = file.type === 'application/pdf';
+    if ((uploadType === 'pdf' && !isPdf) || (uploadType === 'image' && isPdf)) {
+      setFileError(uploadType === 'pdf' ? 'Please select a PDF file.' : 'Please select an image file.');
+      return;
+    }
+
     if (file.size > MAX_FILE_SIZE) {
       setFileError('File exceeds the 20 MB limit.');
       return;
     }
 
-    const isPdf = file.type === 'application/pdf';
     const previewUrl = isPdf ? null : URL.createObjectURL(file);
 
     let lowResWarning = '';
@@ -322,12 +380,15 @@ export default function CustomizePage() {
   }, [selectedProduct, elements.length, printMethod, placement]);
 
   const handleAddToCart = async () => {
-    if (!selectedProduct) return;
+    if (!selectedProduct || !(Number(selectedProduct.price) > 0) || selectedProduct.inventory < 1) return;
     const primaryDesign = elements.find((el) => el.designId) || null;
     const designIds = [...new Set(elements.map((element) => element.designId).filter(Boolean))];
     const summaryName =
       primaryDesign?.name ||
       (elements.length > 0 ? `Custom Design (${elements.length} layers)` : null);
+
+    const colorImage =
+      resolveColorPreview(selectedProduct, selectedColor).resolvedImage || selectedProduct.image;
 
     const res = await dispatch(
       syncAddToCart({
@@ -335,9 +396,9 @@ export default function CustomizePage() {
         slug: selectedProduct.slug,
         title: selectedProduct.title,
         price: pricingBreakdown?.unitPrice ?? selectedProduct.price,
-        image: selectedProduct.image,
-        size: selectedSize,
-        color: selectedColor,
+        image: colorImage,
+        size: selectedSize || 'N/A',
+        color: selectedColor || 'N/A',
         quantity: 1,
         customization:
           elements.length > 0
@@ -388,15 +449,21 @@ export default function CustomizePage() {
             No customizable products available in MongoDB yet. Add a customizable product in the Admin Dashboard.
           </p>
           <Link
-            to="/shop"
+            to={returnTo}
             className="mt-5 inline-block bg-black px-6 py-3 text-xs font-medium uppercase tracking-[0.14em] text-white"
           >
-            Back to Shop
+            Back to Product
           </Link>
         </div>
       ) : (
         <div className="mx-auto grid max-w-[1440px] grid-cols-1 gap-8 px-4 py-10 sm:px-6 lg:grid-cols-12 lg:px-10">
           <div className="lg:col-span-5">
+            <Link
+              to={returnTo}
+              className="mb-3 inline-block text-xs font-medium uppercase tracking-[0.12em] text-neutral-600 underline underline-offset-4 hover:text-black"
+            >
+              Back to Product
+            </Link>
             <DesignUploadPreview
               product={selectedProduct}
               selectedColor={selectedColor}
@@ -426,6 +493,7 @@ export default function CustomizePage() {
               notes={notes}
               onNotesChange={setNotes}
               onFileSelect={handleFileSelect}
+              uploadType={uploadType}
               onAddText={handleAddText}
               elements={elements}
               activeElementId={activeElementId}

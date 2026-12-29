@@ -7,6 +7,7 @@ import {
   verifyRazorpayWebhookSignature,
 } from '../services/paymentService.js';
 import { env } from '../config/environment.js';
+import { sendStoreOwnerOrderWhatsApp } from '../services/whatsappNotificationService.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { AppError, assertValidObjectId } from '../utils/apiError.js';
 
@@ -107,10 +108,12 @@ export const verifyPayment = asyncHandler(async (req, res) => {
   }
   await order.save();
 
+  const whatsappNotification = await sendStoreOwnerOrderWhatsApp(order).catch(() => null);
+
   res.status(200).json({
     success: true,
     message: 'Payment verified successfully',
-    data: { order },
+    data: { order, whatsappNotification },
   });
 });
 
@@ -132,9 +135,14 @@ export const handleWebhook = asyncHandler(async (req, res) => {
       payment.transactionId = entity.id;
       await payment.save();
 
-      await Order.findByIdAndUpdate(payment.order, {
-        $set: { paymentStatus: 'paid', orderStatus: 'confirmed' },
-      });
+      const updatedOrder = await Order.findByIdAndUpdate(
+        payment.order,
+        { $set: { paymentStatus: 'paid', orderStatus: 'confirmed' } },
+        { new: true }
+      );
+      if (updatedOrder) {
+        await sendStoreOwnerOrderWhatsApp(updatedOrder).catch(() => null);
+      }
     }
   }
 

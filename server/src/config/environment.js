@@ -85,6 +85,15 @@ export const env = {
   razorpayKeyId: process.env.RAZORPAY_KEY_ID || '',
   razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET || '',
   razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || '',
+  whatsapp: {
+    ownerNumber: (process.env.WHATSAPP_OWNER_NUMBER || '+91 8446218623').trim(),
+    cloudAccessToken: (process.env.WHATSAPP_CLOUD_ACCESS_TOKEN || '').trim(),
+    phoneNumberId: (process.env.WHATSAPP_PHONE_NUMBER_ID || '').trim(),
+    twilioAccountSid: (process.env.TWILIO_ACCOUNT_SID || '').trim(),
+    twilioAuthToken: (process.env.TWILIO_AUTH_TOKEN || '').trim(),
+    twilioFrom: (process.env.TWILIO_WHATSAPP_FROM || '').trim(),
+    callmebotApiKey: (process.env.CALLMEBOT_API_KEY || '').trim(),
+  },
 };
 
 export function validateStartupConfig() {

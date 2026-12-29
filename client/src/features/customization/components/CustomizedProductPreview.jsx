@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { FileText } from 'lucide-react';
+import { FileText, Image as ImageIcon } from 'lucide-react';
 import apiClient from '../../../services/apiClient.js';
 import { DEFAULT_PRINTABLE_AREAS } from '../../../utils/normalizeProduct.js';
 import { resolveColorPreview } from '../../../utils/garmentColors.js';
@@ -32,11 +32,13 @@ export default function CustomizedProductPreview({
   )];
   const referenceKey = fileIds.join('|');
   const [imageUrls, setImageUrls] = useState({});
+  const [failedIds, setFailedIds] = useState({});
 
   useEffect(() => {
     let cancelled = false;
     const objectUrls = [];
     setImageUrls({});
+    setFailedIds({});
 
     for (const id of fileIds) {
       apiClient
@@ -50,7 +52,11 @@ export default function CustomizedProductPreview({
           objectUrls.push(objectUrl);
           setImageUrls((previous) => ({ ...previous, [id]: objectUrl }));
         })
-        .catch(() => {});
+        .catch(() => {
+          if (!cancelled) {
+            setFailedIds((previous) => ({ ...previous, [id]: true }));
+          }
+        });
     }
 
     return () => {
@@ -69,7 +75,11 @@ export default function CustomizedProductPreview({
     DEFAULT_PRINTABLE_AREAS['Front Center'];
 
   return (
-    <div className={className} aria-label={`${productTitle} customized preview`}>
+    <div
+      className={className}
+      style={{ containerType: 'inline-size' }}
+      aria-label={`${productTitle} customized preview`}
+    >
       <div className="absolute inset-0" style={{ filter: colorPreview.imageFilter }}>
         <img
           src={colorPreview.resolvedImage}
@@ -99,11 +109,14 @@ export default function CustomizedProductPreview({
       >
         {elements.map((element) => {
           const imageLayer = layers.find((layer) => layer.id === element.id);
-          const source = element.previewUrl || imageUrls[imageLayer?.fileId];
+          const fileId = imageLayer?.fileId ? String(imageLayer.fileId) : '';
+          const source = element.previewUrl || imageUrls[fileId];
+          const hasFailed = Boolean(fileId && failedIds[fileId]);
+
           return (
             <div
               key={element.id}
-              className="absolute flex items-center justify-center"
+              className="absolute flex h-[80%] w-[80%] items-center justify-center"
               style={{
                 left: `${50 + (Number(element.x) || 0)}%`,
                 top: `${50 + (Number(element.y) || 0)}%`,
@@ -115,7 +128,7 @@ export default function CustomizedProductPreview({
                 <span
                   style={{
                     fontFamily: element.fontFamily || 'Inter, sans-serif',
-                    fontSize: `${element.fontSize || 18}px`,
+                    fontSize: `clamp(7px, ${(Number(element.fontSize) || 18) * 0.45}cqw, ${element.fontSize || 18}px)`,
                     fontWeight: element.bold ? 700 : 400,
                     fontStyle: element.italic ? 'italic' : 'normal',
                     color: element.color || '#000000',
@@ -126,9 +139,9 @@ export default function CustomizedProductPreview({
                   {element.text || 'TEXT'}
                 </span>
               ) : element.type === 'pdf' ? (
-                <span className="flex flex-col items-center border border-black bg-white/95 px-2 py-1 text-center text-[8px]">
-                  <FileText className="h-4 w-4" />
-                  {element.name || 'Original PDF'}
+                <span className="flex max-w-full flex-col items-center border border-black bg-white/95 px-1.5 py-1 text-center text-[7px] leading-tight">
+                  <FileText className="h-3.5 w-3.5 shrink-0" />
+                  <span className="max-w-full truncate">{element.name || 'Original PDF'}</span>
                 </span>
               ) : source ? (
                 <img
@@ -136,9 +149,14 @@ export default function CustomizedProductPreview({
                   alt={element.name || 'Uploaded design'}
                   className="max-h-full max-w-full object-contain"
                 />
+              ) : hasFailed ? (
+                <span className="flex flex-col items-center border border-neutral-400 bg-white/90 px-1.5 py-1 text-center text-[7px] text-neutral-700">
+                  <ImageIcon className="h-3 w-3" />
+                  <span>Attached</span>
+                </span>
               ) : (
-                <span className="border border-dashed border-neutral-500 bg-white/70 px-2 py-1 text-[8px] text-neutral-600">
-                  Loading design preview
+                <span className="border border-dashed border-neutral-500 bg-white/70 px-1.5 py-0.5 text-[7px] text-neutral-600">
+                  Loading
                 </span>
               )}
             </div>

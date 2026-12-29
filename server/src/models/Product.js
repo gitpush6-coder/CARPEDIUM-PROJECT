@@ -42,6 +42,11 @@ const productSchema = new mongoose.Schema(
       ref: 'Collection',
       default: null,
     },
+    brand: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Brand',
+      default: null,
+    },
     price: {
       type: Number,
       required: [true, 'Price is required'],

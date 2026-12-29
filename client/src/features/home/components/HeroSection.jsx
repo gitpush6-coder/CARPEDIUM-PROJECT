@@ -1,11 +1,13 @@
 import { useState, useEffect, useRef } from 'react';
+import { useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Upload, Sparkles } from 'lucide-react';
 import ImageWithFallback from '../../../components/ui/ImageWithFallback.jsx';
 import { useScrollReveal } from '../../../hooks/useScrollReveal.js';
 import { useCountUp } from '../../../hooks/useCountUp.js';
 
-const HERO_WORDS = ['WEAR', 'YOUR', 'IDENTITY'];
+const HERO_WORDS = ['WEAR', 'YOUR', 'IDENTITY.'];
+const SUBTEXT_PHRASES = ['Premium clothing.', 'Custom designs.', 'Made personal.'];
 const SPEC_TICKER = [
   'PDF VECTOR PRESERVED',
   '260–420 GSM COMBED COTTON',
@@ -16,11 +18,29 @@ const SPEC_TICKER = [
 
 export default function HeroSection() {
   const sectionRef = useRef(null);
+  const isAuthInitializing = useSelector((state) => state.auth.isInitializing);
+  const wasInitializingRef = useRef(isAuthInitializing);
+  const [revealReady, setRevealReady] = useState(false);
   const [statsRef, statsVisible] = useScrollReveal();
-  const minGsm = useCountUp(260, statsVisible, 700);
-  const maxGsm = useCountUp(420, statsVisible, 900);
+  const minGsm = useCountUp(260, statsVisible && revealReady, 700);
+  const maxGsm = useCountUp(420, statsVisible && revealReady, 900);
   const [tilt, setTilt] = useState({ rotateX: 0, rotateY: 0, translateX: 0, translateY: 0 });
   const [scrollState, setScrollState] = useState({ offsetY: 0, progress: 0 });
+
+  useEffect(() => {
+    if (isAuthInitializing) {
+      wasInitializingRef.current = true;
+      return undefined;
+    }
+
+    // Start kinetic sequence right as BrandLoader begins fading out so it's never hidden behind the loader
+    const delayMs = wasInitializingRef.current ? 180 : 30;
+    const timer = window.setTimeout(() => {
+      setRevealReady(true);
+    }, delayMs);
+
+    return () => window.clearTimeout(timer);
+  }, [isAuthInitializing]);
 
   useEffect(() => {
     const prefersReduced =
@@ -99,60 +119,165 @@ export default function HeroSection() {
         className="relative mx-auto grid max-w-[1440px] grid-cols-1 items-center gap-8 px-4 py-8 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:px-10 lg:py-12"
       >
         <div className="space-y-5 lg:col-span-6">
-          {/* Eyebrow: subtle fade-in */}
+          {/* 1. Top Pill Badge: y 12px -> 0, 0.4s, continuous pulse on orange dot */}
           <div
-            style={{ animationDelay: '60ms' }}
-            className="animate-cd-fade-in inline-flex items-center gap-2 border border-neutral-300 bg-white/95 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-black shadow-2xs"
+            style={revealReady ? { animationDelay: '0ms' } : undefined}
+            className={`inline-flex items-center gap-2 border border-neutral-300 bg-white/95 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-black shadow-2xs ${
+              revealReady ? 'animate-cd-hero-badge' : 'translate-y-3 opacity-0'
+            }`}
           >
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-orange-500" />
             <span>CARPE DIEM · CUSTOM PRINTING ATELIER</span>
           </div>
 
-          {/* Headline: Word-by-word upward reveal + orange highlight animation on IDENTITY */}
+          {/* 2. Kinetic Typography Headline: per-character overflow mask, 25ms entrance cascade, interactive word hover, continuous 2.4s full-headline wave & 2.5s shimmer underline */}
           <h1 className="text-4xl font-bold tracking-tight text-black sm:text-5xl lg:text-[3.5rem] lg:leading-[1.06]">
-            {HERO_WORDS.map((word, idx) => {
-              const isIdentity = word === 'IDENTITY';
-              return (
-                <span key={word} className="mr-3 inline-block overflow-hidden pb-1.5 align-bottom">
-                  <span
-                    style={{ animationDelay: `${140 + idx * 120}ms` }}
-                    className={`animate-cd-word relative ${isIdentity ? 'text-black' : ''}`}
-                  >
-                    {isIdentity ? (
-                      <span className="relative inline-block">
-                        <span className="relative z-10 bg-gradient-to-r from-black via-orange-600 to-orange-500 bg-clip-text text-transparent">
-                          {word}
-                        </span>
-                        <span className="text-orange-500">.</span>
+            {(() => {
+              let globalCharIndex = 0;
+              return HERO_WORDS.map((word, wordIdx) => {
+                const isIdentity = word === 'IDENTITY.';
+                const chars = Array.from(word);
+                return (
+                  <span key={word}>
+                    <span
+                      className={`group relative inline-block whitespace-nowrap pb-2 align-bottom transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 ${
+                        wordIdx < HERO_WORDS.length - 1 ? 'mr-2.5' : ''
+                      }`}
+                    >
+                      {chars.map((char, charIdx) => {
+                        const seqIndex = globalCharIndex++;
+                        const isEven = seqIndex % 2 === 0;
+                        const isDot = isIdentity && char === '.';
+                        return (
+                          <span
+                            key={`${word}-${charIdx}`}
+                            className={`inline-block overflow-hidden py-3 -my-3 align-bottom transition-[margin] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                              charIdx > 0 ? 'group-hover:ml-[0.03em]' : ''
+                            }`}
+                          >
+                            <span
+                              style={revealReady ? { animationDelay: `${40 + seqIndex * 25}ms` } : undefined}
+                              className={
+                                revealReady
+                                  ? isEven
+                                    ? 'animate-cd-kinetic-even'
+                                    : 'animate-cd-kinetic-odd'
+                                  : isEven
+                                    ? 'inline-block translate-y-full opacity-0'
+                                    : 'inline-block -translate-y-full opacity-0'
+                              }
+                            >
+                              <span
+                                style={
+                                  revealReady
+                                    ? { animationDelay: `${1100 + seqIndex * 45}ms` }
+                                    : undefined
+                                }
+                                className={`${
+                                  isDot ? 'text-orange-500' : 'text-black'
+                                } ${
+                                  revealReady
+                                    ? isDot
+                                      ? 'animate-cd-kinetic-ripple-dot'
+                                      : 'animate-cd-kinetic-ripple'
+                                    : 'inline-block'
+                                }`}
+                              >
+                                {char}
+                              </span>
+                            </span>
+                          </span>
+                        );
+                      })}
+                      {isIdentity && (
                         <span
                           aria-hidden="true"
-                          style={{ animationDelay: '520ms' }}
-                          className="animate-cd-highlight-sweep absolute -bottom-0.5 left-0 h-[3px] w-full origin-left bg-gradient-to-r from-orange-500 to-orange-400"
-                        />
-                      </span>
-                    ) : (
-                      word
-                    )}
+                          style={revealReady ? { animationDelay: '950ms' } : undefined}
+                          className={`pointer-events-none absolute bottom-0 left-0 h-[3px] w-full origin-left ${
+                            revealReady ? 'animate-cd-hero-underline' : 'scale-x-0'
+                          }`}
+                        >
+                          <span
+                            style={revealReady ? { animationDelay: '1400ms' } : undefined}
+                            className={`relative block h-full w-full origin-left overflow-hidden bg-gradient-to-r from-orange-600 via-orange-500 to-amber-400 ${
+                              revealReady ? 'animate-cd-underline-breathe' : ''
+                            }`}
+                          >
+                            <span
+                              style={revealReady ? { animationDelay: '1400ms' } : undefined}
+                              className={`absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-white/95 to-transparent ${
+                                revealReady ? 'animate-cd-underline-shimmer' : ''
+                              }`}
+                            />
+                          </span>
+                        </span>
+                      )}
+                    </span>
+                    {wordIdx < HERO_WORDS.length - 1 ? ' ' : null}
                   </span>
-                </span>
-              );
-            })}
+                );
+              });
+            })()}
           </h1>
 
-          {/* Description: slight fade and upward movement */}
-          <p
-            style={{ animationDelay: '420ms' }}
-            className="animate-cd-fade-up max-w-xl text-sm leading-relaxed text-neutral-600 sm:text-base"
-          >
-            Premium clothing. Custom designs. Made personal. Upload your original PDF or high-resolution artwork onto heavyweight essentials.
+          {/* 3. Kinetic Subtext Paragraph: 3 punchy phrases pop in at 0.15s intervals, then run an endless 2.2s spotlight cycle */}
+          <p className="max-w-xl text-sm leading-relaxed text-neutral-600 sm:text-base">
+            {SUBTEXT_PHRASES.map((phrase, idx) => (
+              <span key={phrase}>
+                <span className="inline-block overflow-hidden py-1.5 -my-1.5 align-bottom">
+                  <span
+                    style={revealReady ? { animationDelay: `${420 + idx * 150}ms` } : undefined}
+                    className={
+                      revealReady ? 'animate-cd-kinetic-phrase' : 'inline-block translate-y-4 opacity-0'
+                    }
+                  >
+                    <span
+                      style={
+                        revealReady
+                          ? { animationDelay: `${1200 + idx * 733}ms` }
+                          : undefined
+                      }
+                      className={`relative font-semibold ${
+                        revealReady ? 'animate-cd-phrase-spotlight' : 'inline-block text-neutral-500'
+                      }`}
+                    >
+                      <span>{phrase}</span>
+                      <span
+                        aria-hidden="true"
+                        style={
+                          revealReady
+                            ? { animationDelay: `${1200 + idx * 733}ms` }
+                            : undefined
+                        }
+                        className={`pointer-events-none absolute -bottom-0.5 left-0 h-[2px] w-full bg-orange-500 ${
+                          revealReady ? 'animate-cd-phrase-bar' : 'scale-x-0 opacity-0'
+                        }`}
+                      />
+                    </span>
+                  </span>
+                </span>{' '}
+              </span>
+            ))}
+            <span className="inline-block overflow-hidden align-bottom">
+              <span
+                style={revealReady ? { animationDelay: '880ms' } : undefined}
+                className={`inline-block ${
+                  revealReady ? 'animate-cd-hero-subtext' : 'translate-y-5 opacity-0'
+                }`}
+              >
+                Upload your original PDF or high-resolution artwork onto heavyweight essentials.
+              </span>
+            </span>
           </p>
 
-          {/* Staggered CTA Buttons */}
+          {/* 4. CTA Buttons & Bottom Feature Strip */}
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <Link
               to="/shop"
-              style={{ animationDelay: '520ms' }}
-              className="animate-cd-fade-up group relative inline-flex items-center gap-2.5 overflow-hidden bg-black px-6 py-3.5 text-xs font-semibold uppercase tracking-[0.16em] text-white transition-all duration-300 hover:-translate-y-0.5 hover:bg-neutral-900 hover:shadow-lg active:scale-[0.98]"
+              style={revealReady ? { animationDelay: '940ms' } : undefined}
+              className={`group relative inline-flex items-center gap-2.5 overflow-hidden bg-black px-6 py-3.5 text-xs font-semibold uppercase tracking-[0.16em] text-white transition-all duration-300 hover:-translate-y-0.5 hover:bg-neutral-900 hover:shadow-lg active:scale-[0.98] ${
+                revealReady ? 'animate-cd-hero-subtext' : 'translate-y-5 opacity-0'
+              }`}
             >
               <span className="absolute bottom-0 left-0 h-[2px] w-full origin-left scale-x-0 bg-orange-500 transition-transform duration-300 group-hover:scale-x-100" />
               <span>SHOP COLLECTION</span>
@@ -160,25 +285,35 @@ export default function HeroSection() {
             </Link>
 
             <Link
+              to="/catalog"
+              style={revealReady ? { animationDelay: '1020ms' } : undefined}
+              className={`group relative inline-flex items-center gap-2.5 overflow-hidden border border-black bg-white px-6 py-3.5 text-xs font-semibold uppercase tracking-[0.16em] text-black transition-all duration-300 hover:-translate-y-0.5 hover:bg-neutral-50 hover:shadow-sm active:scale-[0.98] ${
+                revealReady ? 'animate-cd-hero-subtext' : 'translate-y-5 opacity-0'
+              }`}
+            >
+              <span>EXPLORE CATALOG</span>
+              <ArrowRight className="h-4 w-4 text-orange-500 transition-transform duration-200 group-hover:translate-x-1" />
+            </Link>
+
+            <Link
               to="/customize"
-              style={{ animationDelay: '640ms' }}
-              className="animate-cd-fade-up group inline-flex items-center gap-2 border border-black bg-white px-6 py-3.5 text-xs font-semibold uppercase tracking-[0.16em] text-black transition-all duration-300 hover:-translate-y-0.5 hover:border-orange-500 hover:bg-orange-50/40 hover:shadow-sm active:scale-[0.98]"
+              style={revealReady ? { animationDelay: '1100ms' } : undefined}
+              className={`group inline-flex items-center gap-2 border border-neutral-300 bg-white px-6 py-3.5 text-xs font-semibold uppercase tracking-[0.16em] text-black transition-all duration-300 hover:-translate-y-0.5 hover:border-orange-500 hover:bg-orange-50/40 hover:shadow-sm active:scale-[0.98] ${
+                revealReady ? 'animate-cd-hero-subtext' : 'translate-y-5 opacity-0'
+              }`}
             >
               <Upload className="h-4 w-4 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:text-orange-600" />
               <span>CREATE YOUR DESIGN</span>
             </Link>
           </div>
 
-          {/* Animated Statistics Reveal & Count-Up */}
           <div
             ref={statsRef}
             className="grid grid-cols-3 gap-4 border-t border-neutral-200 pt-5 text-xs"
           >
             <div
-              style={{ animationDelay: '720ms' }}
-              className={`transition-all duration-700 ${
-                statsVisible ? 'translate-y-0 opacity-100' : 'translate-y-3 opacity-0'
-              }`}
+              style={revealReady ? { animationDelay: '1180ms' } : undefined}
+              className={revealReady ? 'animate-cd-hero-subtext' : 'translate-y-5 opacity-0'}
             >
               <p className="flex items-center gap-1.5 font-semibold uppercase tracking-wider text-black">
                 <span className="h-1.5 w-1.5 rounded-full bg-orange-500" />
@@ -187,10 +322,8 @@ export default function HeroSection() {
               <p className="mt-0.5 text-neutral-500">Original file preserved</p>
             </div>
             <div
-              style={{ animationDelay: '820ms' }}
-              className={`transition-all duration-700 delay-100 ${
-                statsVisible ? 'translate-y-0 opacity-100' : 'translate-y-3 opacity-0'
-              }`}
+              style={revealReady ? { animationDelay: '1260ms' } : undefined}
+              className={revealReady ? 'animate-cd-hero-subtext' : 'translate-y-5 opacity-0'}
             >
               <p className="font-semibold uppercase tracking-wider text-black tabular-nums">
                 {minGsm}–{maxGsm} GSM
@@ -198,10 +331,8 @@ export default function HeroSection() {
               <p className="mt-0.5 text-neutral-500">Heavyweight blanks</p>
             </div>
             <div
-              style={{ animationDelay: '920ms' }}
-              className={`transition-all duration-700 delay-200 ${
-                statsVisible ? 'translate-y-0 opacity-100' : 'translate-y-3 opacity-0'
-              }`}
+              style={revealReady ? { animationDelay: '1340ms' } : undefined}
+              className={revealReady ? 'animate-cd-hero-subtext' : 'translate-y-5 opacity-0'}
             >
               <p className="font-semibold uppercase tracking-wider text-black">
                 No Minimums
@@ -238,9 +369,14 @@ export default function HeroSection() {
             className="animate-cd-zoom group relative aspect-[4/3] w-full overflow-hidden border border-neutral-200 bg-neutral-100 shadow-md transition-all duration-300 hover:border-orange-500/80 hover:shadow-xl"
           >
             <div className="animate-cd-float h-full w-full">
-              <ImageWithFallback
-                src="/images/hero-atelier.svg"
-                alt="Carpe Diem custom printing studio preview"
+              <video
+                src="/videos/hero-showcase.mp4"
+                poster="/images/product-tee-black.jpg"
+                autoPlay
+                loop
+                muted
+                playsInline
+                aria-label="Carpe Diem custom t-shirt 3D showcase preview"
                 className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
               />
             </div>

@@ -59,6 +59,14 @@ export function mapServerCart(data) {
       item.customization?.fileName ||
       (elemCount > 0 ? `Custom Design (${elemCount} layers)` : '');
 
+    const hasCustomData = Boolean(
+      item.design ||
+        (Array.isArray(item.designReferences) && item.designReferences.length > 0) ||
+        elemCount > 0 ||
+        item.customization?.originalFilename ||
+        item.customization?.fileName
+    );
+
     return {
       key: String(item._id),
       serverItemId: String(item._id),
@@ -71,12 +79,12 @@ export function mapServerCart(data) {
       size: item.size,
       color: item.color,
       quantity: item.quantity,
-      customization: item.customization
+      customization: hasCustomData
         ? {
             ...item.customization,
             fileName: derivedFileName,
             designId: item.design || null,
-            designIds: (item.designReferences || item.customization.designIds || []).map((id) =>
+            designIds: (item.designReferences || item.customization?.designIds || []).map((id) =>
               typeof id === 'object' ? String(id._id || id) : String(id)
             ),
           }
@@ -123,8 +131,8 @@ export const syncAddToCart = createAsyncThunk(
       }
       const res = await apiClient.post('/cart/items', {
         productId: mongoId,
-        size: payload.size || 'M',
-        color: payload.color || 'Jet Black',
+        size: payload.size || 'N/A',
+        color: payload.color || 'N/A',
         quantity: payload.quantity || 1,
         designId: payload.customization?.designId || null,
         customization: payload.customization || null,

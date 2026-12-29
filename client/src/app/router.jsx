@@ -4,10 +4,12 @@ import AuthLayout from '../layouts/AuthLayout.jsx';
 import AdminLayout from '../layouts/AdminLayout.jsx';
 import ProtectedRoute from '../routes/ProtectedRoute.jsx';
 import HomePage from '../features/home/pages/HomePage.jsx';
+import CatalogPage from '../features/products/pages/CatalogPage.jsx';
 import ShopPage from '../features/products/pages/ShopPage.jsx';
 import CategoriesPage from '../features/categories/pages/CategoriesPage.jsx';
 import CollectionsPage from '../features/collections/pages/CollectionsPage.jsx';
 import ProductDetailsPage from '../features/products/pages/ProductDetailsPage.jsx';
+import CatalogProductDetailsPage from '../features/products/pages/CatalogProductDetailsPage.jsx';
 import CustomizePage from '../features/customization/pages/CustomizePage.jsx';
 import CartPage from '../features/cart/pages/CartPage.jsx';
 import WishlistPage from '../features/wishlist/pages/WishlistPage.jsx';
@@ -56,9 +58,11 @@ export default function AppRouter() {
       <Route element={<MainLayout />}>
         <Route path="/" element={<HomePage />} />
         <Route path="/shop" element={<ShopPage />} />
+        <Route path="/catalog" element={<CatalogPage />} />
         <Route path="/categories" element={<CategoriesPage />} />
         <Route path="/collections" element={<CollectionsPage />} />
         <Route path="/product/:slug" element={<ProductDetailsPage />} />
+        <Route path="/catalog/:slug" element={<CatalogProductDetailsPage />} />
         <Route path="/customize" element={<CustomizePage />} />
         <Route path="/cart" element={<CartPage />} />
         <Route path="/wishlist" element={<WishlistPage />} />

@@ -1,4 +1,5 @@
 import jwt from 'jsonwebtoken';
+import mongoose from 'mongoose';
 import { env } from '../config/environment.js';
 import User from '../models/User.js';
 
@@ -37,6 +38,13 @@ export async function authenticate(req, res, next) {
       return res.status(401).json({
         success: false,
         message: 'Invalid or expired authentication token',
+      });
+    }
+
+    if (mongoose.connection.readyState !== 1) {
+      return res.status(503).json({
+        success: false,
+        message: 'Database is not connected. Configure MONGODB_URI in server/.env and try again.',
       });
     }
 

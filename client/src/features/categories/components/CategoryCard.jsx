@@ -1,7 +1,44 @@
 import { Link } from 'react-router-dom';
 import ImageWithFallback from '../../../components/ui/ImageWithFallback.jsx';
 
+const CATEGORY_MEDIA_OVERRIDES = {
+  clothing: {
+    fallbackSrc: '/images/category-clothing.jpg',
+    objectPosition: 'object-[center_55%]',
+  },
+  'custom-tees': {
+    src: '/images/custom-tee.webp',
+    objectPosition: 'object-center',
+  },
+  'custom-tee': {
+    src: '/images/custom-tee.webp',
+    objectPosition: 'object-center',
+  },
+  'hoodies-sweats': {
+    src: '/images/category-hoodies-sweats.webp',
+    objectPosition: 'object-center',
+  },
+  merchandise: {
+    src: '/images/category-merchandise.webp',
+    objectPosition: 'object-center',
+  },
+};
+
 export default function CategoryCard({ category }) {
+  const normalizedSlug = String(category?.slug || '').trim().toLowerCase();
+  const normalizedNameKey = String(category?.name || '')
+    .trim()
+    .toLowerCase()
+    .replace(/&/g, ' ')
+    .replace(/\s+/g, '-');
+  const mediaOverride =
+    CATEGORY_MEDIA_OVERRIDES[normalizedSlug] ||
+    CATEGORY_MEDIA_OVERRIDES[normalizedNameKey];
+
+  const imageSrc =
+    mediaOverride?.src || category?.image || mediaOverride?.fallbackSrc || '';
+  const objectPositionClass = mediaOverride?.objectPosition || '';
+
   return (
     <Link
       to={`/shop?category=${encodeURIComponent(category.name)}`}
@@ -9,9 +46,9 @@ export default function CategoryCard({ category }) {
     >
       <div className="aspect-square w-full overflow-hidden bg-neutral-100">
         <ImageWithFallback
-          src={category.image}
+          src={imageSrc}
           alt={category.name}
-          className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.05]"
+          className={`h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.05] ${objectPositionClass}`}
         />
       </div>
       <div className="p-4">

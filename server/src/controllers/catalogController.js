@@ -1,3 +1,6 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import Product from '../models/Product.js';
 import Category from '../models/Category.js';
 import Collection from '../models/Collection.js';
@@ -165,4 +168,31 @@ export const listCollections = asyncHandler(async (_req, res) => {
     success: true,
     data: { items },
   });
+});
+
+const PRODUCT_MEDIA_DIR = process.env.VERCEL
+  ? '/tmp/product-media'
+  : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../uploads/product-media');
+
+const SAFE_MEDIA_FILENAME = /^[a-f0-9-]{36}\.(png|jpg|webp)$/i;
+const MEDIA_MIME_MAP = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' };
+
+export const getProductMedia = asyncHandler(async (req, res) => {
+  const filename = String(req.params.filename || '').trim();
+  const match = filename.match(SAFE_MEDIA_FILENAME);
+  if (!match) {
+    throw new AppError('Invalid media filename', 400);
+  }
+  const filePath = path.join(PRODUCT_MEDIA_DIR, filename);
+  let buffer;
+  try {
+    buffer = await fs.readFile(filePath);
+  } catch (err) {
+    if (err.code === 'ENOENT') throw new AppError('Product image not found', 404);
+    throw err;
+  }
+  const ext = match[1].toLowerCase();
+  res.setHeader('Content-Type', MEDIA_MIME_MAP[ext] || 'application/octet-stream');
+  res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  res.status(200).send(buffer);
 });

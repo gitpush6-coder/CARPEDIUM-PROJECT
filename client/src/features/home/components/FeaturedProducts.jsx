@@ -8,6 +8,10 @@ import { catalogService } from '../../../services/catalogService.js';
 import { normalizeProduct } from '../../../utils/normalizeProduct.js';
 import { parseApiError } from '../../../utils/apiError.js';
 
+const FEATURED_IMAGE_OVERRIDES = {
+  'catalog-sports-jersey': '/images/featured-custom-polo.webp',
+};
+
 export default function FeaturedProducts() {
   const [products, setProducts] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -20,7 +24,15 @@ export default function FeaturedProducts() {
       .getProducts({ limit: 4 })
       .then((data) => {
         const list = Array.isArray(data?.items) ? data.items : [];
-        setProducts(list.map(normalizeProduct));
+        setProducts(
+          list.map((raw) => {
+            const normalized = normalizeProduct(raw);
+            const overrideImage = FEATURED_IMAGE_OVERRIDES[normalized.slug];
+            return overrideImage
+              ? { ...normalized, image: overrideImage, gallery: [overrideImage] }
+              : normalized;
+          })
+        );
       })
       .catch((err) => {
         setProducts([]);

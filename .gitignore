@@ -35,6 +35,7 @@ coverage/
 
 # Private uploaded customer designs (development storage)
 server/storage/private-designs/
+server/uploads/product-media/
 
 # Vercel CLI local state
 .vercel

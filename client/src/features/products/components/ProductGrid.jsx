@@ -6,6 +6,7 @@ export default function ProductGrid({
   products,
   isLoading = false,
   emptyMessage = 'No products match your filters.',
+  productPath = '/product',
 }) {
   if (isLoading) {
     return (
@@ -29,7 +30,7 @@ export default function ProductGrid({
     <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       {products.map((product, idx) => (
         <Reveal key={product.id} delay={Math.min(idx * 55, 220)}>
-          <ProductCard product={product} />
+          <ProductCard product={product} productPath={productPath} />
         </Reveal>
       ))}
     </div>

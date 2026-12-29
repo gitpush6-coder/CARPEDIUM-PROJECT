@@ -11,20 +11,23 @@ import { syncAddToCart } from '../../../store/slices/cartSlice.js';
 import { syncToggleWishlist, selectWishlistItems } from '../../../store/slices/wishlistSlice.js';
 import { showToast } from '../../../store/slices/uiSlice.js';
 
-export default function ProductCard({ product }) {
+export default function ProductCard({ product, productPath = '/product' }) {
   const dispatch = useDispatch();
   const wishlistItems = useSelector(selectWishlistItems);
   const isWishlisted = wishlistItems.some((item) => item.id === product.id);
   const [heartPopping, setHeartPopping] = useState(false);
   const [quickViewOpen, setQuickViewOpen] = useState(false);
-  const [qvSize, setQvSize] = useState(product.sizes?.[0] || 'M');
-  const [qvColor, setQvColor] = useState(product.colors?.[0] || 'Jet Black');
+  const [qvSize, setQvSize] = useState(product.sizes?.[0] || 'N/A');
+  const [qvColor, setQvColor] = useState(product.colors?.[0] || 'N/A');
 
   const secondaryImage = product.gallery?.[1] || null;
   const inStock = product.inventory > 0;
+  const priceReady = Number.isFinite(Number(product.price)) && Number(product.price) > 0;
+  const detailUrl = `${productPath}/${product.slug}`;
+  const customizeUrl = `/customize?product=${encodeURIComponent(product.slug)}&returnTo=${encodeURIComponent(detailUrl)}`;
 
-  const handleQuickAdd = async (size = product.sizes?.[0] || 'M', color = product.colors?.[0] || 'Jet Black') => {
-    if (!inStock) return;
+  const handleQuickAdd = async (size = product.sizes?.[0] || 'N/A', color = product.colors?.[0] || 'N/A') => {
+    if (!inStock || !priceReady) return;
     const res = await dispatch(
       syncAddToCart({
         productId: product.id,
@@ -59,7 +62,7 @@ export default function ProductCard({ product }) {
     <>
       <article className="group flex h-full flex-col border border-neutral-200 bg-white transition-all duration-300 hover:-translate-y-1 hover:border-black hover:shadow-lg">
         <div className="relative aspect-[4/5] w-full overflow-hidden bg-neutral-100">
-          <Link to={`/product/${product.slug}`} className="block h-full w-full">
+          <Link to={detailUrl} className="block h-full w-full">
             <ImageWithFallback
               src={product.image}
               alt={product.title}
@@ -78,7 +81,9 @@ export default function ProductCard({ product }) {
 
           <div className="absolute left-3 top-3 flex flex-col gap-1.5">
             {product.badge && <Badge>{product.badge}</Badge>}
-            {!inStock && <Badge variant="outline">OUT OF STOCK</Badge>}
+            <Badge variant={inStock ? 'default' : 'outline'}>
+              {inStock ? 'IN STOCK' : 'OUT OF STOCK'}
+            </Badge>
           </div>
 
           <div className="absolute right-3 top-3 flex flex-col gap-1.5">
@@ -116,7 +121,7 @@ export default function ProductCard({ product }) {
               </span>
             </div>
             <Link
-              to={`/product/${product.slug}`}
+              to={detailUrl}
               className="mt-1 block text-sm font-medium text-black transition-colors hover:underline"
             >
               {product.title}
@@ -126,7 +131,7 @@ export default function ProductCard({ product }) {
           <div className="mt-3 flex items-center justify-between gap-2 border-t border-neutral-100 pt-3">
             <div className="flex items-baseline gap-2">
               <span className="text-sm font-semibold text-black">
-                {formatCurrency(product.price)}
+                {priceReady ? formatCurrency(product.price) : 'Price unavailable'}
               </span>
               {product.compareAtPrice && product.compareAtPrice > product.price && (
                 <span className="text-xs text-neutral-400 line-through">
@@ -137,7 +142,7 @@ export default function ProductCard({ product }) {
             <div className="flex items-center gap-2">
               {product.customizable && (
                 <Link
-                  to={`/customize?product=${encodeURIComponent(product.slug)}`}
+                  to={customizeUrl}
                   className="border border-neutral-300 px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.12em] text-black transition-colors hover:border-black hover:bg-neutral-50"
                 >
                   Customize
@@ -145,7 +150,7 @@ export default function ProductCard({ product }) {
               )}
               <button
                 type="button"
-                disabled={!inStock}
+                disabled={!inStock || !priceReady}
                 onClick={() => handleQuickAdd()}
                 aria-label={`Add ${product.title} to bag`}
                 className="flex h-7 w-7 items-center justify-center bg-black text-white transition-transform duration-150 hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-40 active:scale-90"
@@ -177,7 +182,7 @@ export default function ProductCard({ product }) {
               </p>
               <div className="flex items-baseline gap-2">
                 <span className="text-lg font-semibold text-black">
-                  {formatCurrency(product.price)}
+                {priceReady ? formatCurrency(product.price) : 'Price unavailable'}
                 </span>
                 {product.compareAtPrice && product.compareAtPrice > product.price && (
                   <span className="text-xs text-neutral-400 line-through">
@@ -197,7 +202,7 @@ export default function ProductCard({ product }) {
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-wider">Size</p>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  {product.sizes.map((s) => (
+                  {product.sizes.length ? product.sizes.map((s) => (
                     <button
                       key={s}
                       type="button"
@@ -208,13 +213,13 @@ export default function ProductCard({ product }) {
                     >
                       {s}
                     </button>
-                  ))}
+                  )) : <span className="text-[11px] text-neutral-500">Not applicable</span>}
                 </div>
               </div>
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-wider">Color</p>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  {product.colors.map((c) => (
+                  {product.colors.length ? product.colors.map((c) => (
                     <button
                       key={c}
                       type="button"
@@ -225,7 +230,7 @@ export default function ProductCard({ product }) {
                     >
                       {c}
                     </button>
-                  ))}
+                  )) : <span className="text-[11px] text-neutral-500">Not applicable</span>}
                 </div>
               </div>
             </div>
@@ -234,17 +239,17 @@ export default function ProductCard({ product }) {
               <Button
                 size="md"
                 className="w-full"
-                disabled={!inStock}
+                disabled={!inStock || !priceReady}
                 onClick={() => {
                   handleQuickAdd(qvSize, qvColor);
                   setQuickViewOpen(false);
                 }}
               >
-                {inStock ? 'Add to Bag' : 'Out of Stock'}
+                {!priceReady ? 'Price Unavailable' : inStock ? 'Add to Bag' : 'Out of Stock'}
               </Button>
               <div className="flex gap-2">
                 <Link
-                  to={`/product/${product.slug}`}
+                  to={detailUrl}
                   onClick={() => setQuickViewOpen(false)}
                   className="flex-1 border border-neutral-300 py-2 text-center text-[11px] font-medium uppercase tracking-wider hover:border-black"
                 >
@@ -252,7 +257,7 @@ export default function ProductCard({ product }) {
                 </Link>
                 {product.customizable && (
                   <Link
-                    to={`/customize?product=${encodeURIComponent(product.slug)}`}
+                    to={customizeUrl}
                     onClick={() => setQuickViewOpen(false)}
                     className="flex-1 border border-black py-2 text-center text-[11px] font-medium uppercase tracking-wider hover:bg-neutral-100"
                   >

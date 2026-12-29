@@ -1,4 +1,4 @@
-const SIZES = ['S', 'M', 'L', 'XL', 'XXL'];
+const SIZES = ['S', 'M', 'L', 'X', 'XL', 'XXL'];
 const COLORS = ['Jet Black', 'Optical White', 'Bone', 'Charcoal', 'Natural'];
 
 export default function ProductFilters({
@@ -40,13 +40,16 @@ export default function ProductFilters({
               key={cat.id}
               type="button"
               onClick={() => onCategoryChange(cat.name)}
-              className={`text-left text-sm transition-colors ${
+              className={`flex items-center justify-between text-left text-sm transition-colors ${
                 selectedCategory === cat.name
                   ? 'font-semibold text-black underline underline-offset-4'
                   : 'text-neutral-600 hover:text-black'
               }`}
             >
-              {cat.name}
+              <span>{cat.name}</span>
+              {typeof cat.productCount === 'number' && (
+                <span className="text-xs text-neutral-400">({cat.productCount})</span>
+              )}
             </button>
           ))}
         </div>

@@ -1,6 +1,14 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import { authService } from '../../features/auth/services/authService.js';
 
+function broadcastAuthChange(type) {
+  try {
+    localStorage.setItem('carpe_diem_auth_event', JSON.stringify({ type, at: Date.now() }));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 function extractErrorMessage(error, fallbackMessage) {
   return error?.response?.data?.message || error?.message || fallbackMessage;
 }
@@ -10,6 +18,7 @@ export const registerUser = createAsyncThunk(
   async ({ name, email, password, phone }, { rejectWithValue }) => {
     try {
       const result = await authService.register({ name, email, password, phone });
+      broadcastAuthChange('login');
       return result.data.user;
     } catch (error) {
       return rejectWithValue(extractErrorMessage(error, 'Registration failed'));
@@ -22,6 +31,7 @@ export const loginUser = createAsyncThunk(
   async ({ email, password }, { rejectWithValue }) => {
     try {
       const result = await authService.login({ email, password });
+      broadcastAuthChange('login');
       return result.data.user;
     } catch (error) {
       return rejectWithValue(extractErrorMessage(error, 'Login failed'));
@@ -46,6 +56,7 @@ export const logoutUser = createAsyncThunk(
   async (_, { rejectWithValue }) => {
     try {
       await authService.logout();
+      broadcastAuthChange('logout');
       return null;
     } catch (error) {
       return rejectWithValue(extractErrorMessage(error, 'Logout failed'));
@@ -69,6 +80,16 @@ const authSlice = createSlice({
       state.error = null;
     },
     finishAuthInit(state) {
+      state.isInitializing = false;
+    },
+    syncSessionUser(state, action) {
+      state.user = action.payload || null;
+      state.isAuthenticated = Boolean(action.payload);
+      state.isInitializing = false;
+    },
+    invalidateSession(state) {
+      state.user = null;
+      state.isAuthenticated = false;
       state.isInitializing = false;
     },
   },
@@ -129,5 +150,5 @@ const authSlice = createSlice({
   },
 });
 
-export const { clearAuthError, finishAuthInit } = authSlice.actions;
+export const { clearAuthError, finishAuthInit, syncSessionUser, invalidateSession } = authSlice.actions;
 export default authSlice.reducer;

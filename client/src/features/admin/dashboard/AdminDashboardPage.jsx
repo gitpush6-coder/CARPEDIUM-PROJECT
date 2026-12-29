@@ -10,6 +10,7 @@ import {
   AlertTriangle,
   RefreshCw,
   ArrowRight,
+  Award,
 } from 'lucide-react';
 import {
   AdminPageHeader,
@@ -26,14 +27,26 @@ export default function AdminDashboardPage() {
   const [stats, setStats] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
+  const [isAuthForbidden, setIsAuthForbidden] = useState(false);
 
   const loadStats = useCallback(() => {
     setIsLoading(true);
     setError('');
+    setIsAuthForbidden(false);
     apiClient
       .get('/admin/stats')
       .then((res) => setStats(res.data?.data || null))
-      .catch((err) => setError(err?.response?.data?.message || 'Unable to load analytics data'))
+      .catch((err) => {
+        const status = err?.response?.status;
+        if (status === 401 || status === 403) {
+          setIsAuthForbidden(true);
+          setError(
+            'Admin session is inactive or replaced by a customer login in another tab. Please sign in with admin credentials.'
+          );
+          return;
+        }
+        setError(err?.response?.data?.message || 'Unable to load analytics data');
+      })
       .finally(() => setIsLoading(false));
   }, []);
 
@@ -41,17 +54,22 @@ export default function AdminDashboardPage() {
     loadStats();
   }, [loadStats]);
 
+  const statusRows = stats?.ordersByStatus || [];
+  const totalOrdersCount = statusRows.reduce((sum, r) => sum + Number(r.count || 0), 0) || 1;
+  const topProducts = stats?.topProducts || [];
+  const maxTopUnits = Math.max(...topProducts.map((p) => Number(p.unitsSold || 0)), 1);
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 text-[#1F2937]">
       <AdminPageHeader
         eyebrow="DASHBOARD OVERVIEW"
         title="Store Analytics & Activity"
-        description="Live operational metrics synchronized directly with MongoDB Atlas."
+        description="Live revenue, orders, inventory alerts, and custom print metrics from MongoDB Atlas."
         actions={
           <button
             type="button"
             onClick={loadStats}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-orange-500 hover:text-orange-600"
+            className="inline-flex items-center gap-2 rounded-lg border border-[#E5E7EB] bg-white px-4 py-2 text-xs font-semibold text-[#1F2937] shadow-2xs transition-colors hover:border-[#F97316] hover:text-[#F97316]"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
             <span>Refresh Data</span>
@@ -60,24 +78,32 @@ export default function AdminDashboardPage() {
       />
 
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
+          <span>{error}</span>
+          {isAuthForbidden && (
+            <Link
+              to="/admin/login"
+              className="rounded-lg bg-red-700 px-3 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-red-800"
+            >
+              Sign in as Admin
+            </Link>
+          )}
         </div>
       )}
 
-      {/* KPI Cards */}
+      {/* Primary KPI Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <AdminStatCard
           label="Paid Revenue"
           value={formatCurrency(stats?.totalPaidRevenue || 0)}
-          hint={`Total Order Value: ${formatCurrency(stats?.totalOrderValue || 0)}`}
+          hint={`Gross Order Value: ${formatCurrency(stats?.totalOrderValue || 0)}`}
           icon={IndianRupee}
           accent
         />
         <AdminStatCard
           label="Total Orders"
           value={stats?.totalOrders ?? 0}
-          hint="Persisted in MongoDB orders"
+          hint="Live in carpe_diem.orders"
           icon={ShoppingCart}
         />
         <AdminStatCard
@@ -94,11 +120,12 @@ export default function AdminDashboardPage() {
         />
       </div>
 
+      {/* Operations KPI Strip */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <AdminStatCard
           label="Uploaded Designs"
           value={stats?.totalDesigns ?? 0}
-          hint="Original customer artwork files"
+          hint="Original customer print files"
           icon={FileImage}
         />
         <AdminStatCard
@@ -110,64 +137,101 @@ export default function AdminDashboardPage() {
         <AdminStatCard
           label="Open Enquiries"
           value={stats?.openEnquiries ?? 0}
-          hint="Pending contact messages"
+          hint="Pending contact submissions"
           icon={MessageSquare}
         />
       </div>
 
-      {/* Charts + Order Breakdown */}
+      {/* Revenue Chart + Order Breakdown & Best-Selling Products */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <AdminCard
-          title="Sales Revenue Trend"
-          subtitle="Daily order value grouped directly from MongoDB orders"
+          title="Revenue Overview"
+          subtitle="Daily sales trend grouped from MongoDB orders"
           className="lg:col-span-8"
+          action={
+            <Link
+              to="/admin/reports"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#F97316] hover:underline"
+            >
+              <span>Full Reports</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          }
         >
           <AdminSalesChart data={stats?.dailySales || []} />
         </AdminCard>
 
         <AdminCard
-          title="Order Status Breakdown"
-          subtitle="Live distribution across fulfillment states"
+          title="Orders & Best Sellers"
+          subtitle="Fulfillment mix and top ordered SKUs"
           className="lg:col-span-4"
         >
-          {!(stats?.ordersByStatus || []).length ? (
+          {!statusRows.length ? (
             <AdminEmptyState
               icon={ShoppingCart}
               title="No Orders Yet"
-              description="Status counts will appear here as soon as orders are created."
+              description="Order status counts will populate automatically as orders are placed."
             />
           ) : (
             <div className="space-y-3">
-              {stats.ordersByStatus.map((row) => (
-                <div key={row._id} className="flex items-center justify-between border-b border-slate-100 pb-2.5 last:border-b-0 last:pb-0">
-                  <AdminStatusBadge status={row._id} />
-                  <span className="text-sm font-bold text-slate-900">{row.count}</span>
-                </div>
-              ))}
+              {statusRows.map((row) => {
+                const pct = Math.round((Number(row.count || 0) / totalOrdersCount) * 100);
+                return (
+                  <div key={row._id} className="space-y-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <AdminStatusBadge status={row._id} />
+                      <span className="font-bold text-[#1F2937]">
+                        {row.count} <span className="font-normal text-slate-400">({pct}%)</span>
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                      <div
+                        style={{ width: `${Math.max(4, pct)}%` }}
+                        className="h-full rounded-full bg-[#F97316]"
+                      />
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
 
-          {(stats?.topProducts || []).length > 0 && (
-            <div className="mt-6 border-t border-slate-100 pt-4">
-              <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Top Ordered Products
+          <div className="mt-6 border-t border-[#E5E7EB] pt-4">
+            <div className="mb-3 flex items-center gap-1.5">
+              <Award className="h-3.5 w-3.5 text-[#F97316]" />
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Best-Selling Products
               </p>
-              <div className="space-y-2 text-xs">
-                {stats.topProducts.map((tp) => (
-                  <div key={tp._id} className="flex items-center justify-between gap-2">
-                    <span className="truncate font-medium text-slate-800">{tp._id}</span>
-                    <span className="shrink-0 text-slate-500">
-                      {tp.unitsSold} units · {formatCurrency(tp.revenue)}
-                    </span>
-                  </div>
-                ))}
-              </div>
             </div>
-          )}
+            {!topProducts.length ? (
+              <p className="text-xs text-slate-500">No ordered units recorded yet.</p>
+            ) : (
+              <div className="space-y-2.5 text-xs">
+                {topProducts.map((tp, idx) => {
+                  const barPct = Math.round((Number(tp.unitsSold || 0) / maxTopUnits) * 100);
+                  return (
+                    <div key={tp._id} className="space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate font-semibold text-[#1F2937]">
+                          {idx + 1}. {tp._id}
+                        </span>
+                        <span className="shrink-0 text-[11px] font-medium text-slate-500">
+                          {tp.unitsSold}u · {formatCurrency(tp.revenue)}
+                        </span>
+                      </div>
+                      <div className="h-1 w-full overflow-hidden rounded-full bg-slate-100">
+                        <div style={{ width: `${barPct}%` }} className="h-full rounded-full bg-[#080D1B]" />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </AdminCard>
       </div>
 
-      {/* Recent Orders + Customer & Design Activity */}
+      {/* Recent Orders + Recent Customer & Design Activity */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <AdminCard
           title="Recent Orders"
@@ -176,7 +240,7 @@ export default function AdminDashboardPage() {
           action={
             <Link
               to="/admin/orders"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-orange-600 hover:text-orange-700"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#F97316] hover:underline"
             >
               <span>Manage All</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -187,32 +251,32 @@ export default function AdminDashboardPage() {
             <AdminEmptyState
               icon={ShoppingCart}
               title="No Orders Recorded"
-              description="Orders placed by customers during checkout will populate here."
+              description="Orders placed during checkout will populate here."
             />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-slate-100 text-[11px] uppercase tracking-wider text-slate-500">
-                    <th className="py-2.5 pr-3">Order</th>
-                    <th className="py-2.5 pr-3">Customer</th>
-                    <th className="py-2.5 pr-3">Total</th>
-                    <th className="py-2.5 pr-3">Status</th>
-                    <th className="py-2.5">Payment</th>
+                  <tr className="border-b border-[#E5E7EB] bg-[#F8F9FC] text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                    <th className="px-3 py-2.5">Order</th>
+                    <th className="px-3 py-2.5">Customer</th>
+                    <th className="px-3 py-2.5">Total</th>
+                    <th className="px-3 py-2.5">Status</th>
+                    <th className="px-3 py-2.5">Payment</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-[#E5E7EB]">
                   {stats.recentOrders.map((order) => (
-                    <tr key={order._id} className="hover:bg-slate-50/80">
-                      <td className="py-3 pr-3 font-semibold text-slate-900">{order.orderNumber}</td>
-                      <td className="py-3 pr-3 text-slate-600">{order.user?.email || 'Customer'}</td>
-                      <td className="py-3 pr-3 font-medium text-slate-900">
+                    <tr key={order._id} className="hover:bg-[#F8F9FC]">
+                      <td className="px-3 py-3 font-semibold text-[#1F2937]">{order.orderNumber}</td>
+                      <td className="px-3 py-3 text-slate-600">{order.user?.email || 'Customer'}</td>
+                      <td className="px-3 py-3 font-semibold text-[#1F2937]">
                         {formatCurrency(order.total)}
                       </td>
-                      <td className="py-3 pr-3">
+                      <td className="px-3 py-3">
                         <AdminStatusBadge status={order.orderStatus} />
                       </td>
-                      <td className="py-3">
+                      <td className="px-3 py-3">
                         <AdminStatusBadge status={order.paymentStatus} />
                       </td>
                     </tr>
@@ -224,17 +288,17 @@ export default function AdminDashboardPage() {
         </AdminCard>
 
         <AdminCard
-          title="Recent Customer &amp; Design Activity"
-          subtitle="Latest customer signups and uploaded studio artwork"
+          title="Recent Customer & Design Activity"
+          subtitle="Latest signups and uploaded studio artwork"
           className="lg:col-span-5"
         >
           <div className="space-y-5">
             <div>
-              <div className="mb-2 flex items-center justify-between">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              <div className="mb-2.5 flex items-center justify-between">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                   New Customers
                 </p>
-                <Link to="/admin/customers" className="text-xs font-medium text-orange-600">
+                <Link to="/admin/customers" className="text-xs font-semibold text-[#F97316] hover:underline">
                   View all
                 </Link>
               </div>
@@ -245,10 +309,10 @@ export default function AdminDashboardPage() {
                   {stats.recentCustomers.map((c) => (
                     <li
                       key={c._id}
-                      className="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50 px-3 py-2"
+                      className="flex items-center justify-between rounded-lg border border-[#E5E7EB] bg-[#F8F9FC] px-3 py-2"
                     >
                       <div className="min-w-0">
-                        <p className="truncate font-semibold text-slate-800">{c.name}</p>
+                        <p className="truncate font-semibold text-[#1F2937]">{c.name}</p>
                         <p className="truncate text-[11px] text-slate-500">{c.email}</p>
                       </div>
                       <AdminStatusBadge status={c.isActive ? 'active' : 'disabled'} />
@@ -258,12 +322,12 @@ export default function AdminDashboardPage() {
               )}
             </div>
 
-            <div className="border-t border-slate-100 pt-4">
-              <div className="mb-2 flex items-center justify-between">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            <div className="border-t border-[#E5E7EB] pt-4">
+              <div className="mb-2.5 flex items-center justify-between">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                   Recent Design Uploads
                 </p>
-                <Link to="/admin/designs" className="text-xs font-medium text-orange-600">
+                <Link to="/admin/designs" className="text-xs font-semibold text-[#F97316] hover:underline">
                   Review all
                 </Link>
               </div>
@@ -274,10 +338,10 @@ export default function AdminDashboardPage() {
                   {stats.recentDesigns.map((d) => (
                     <li
                       key={d._id}
-                      className="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50 px-3 py-2"
+                      className="flex items-center justify-between rounded-lg border border-[#E5E7EB] bg-[#F8F9FC] px-3 py-2"
                     >
                       <div className="min-w-0">
-                        <p className="truncate font-semibold text-slate-800">{d.originalFilename}</p>
+                        <p className="truncate font-semibold text-[#1F2937]">{d.originalFilename}</p>
                         <p className="truncate text-[11px] text-slate-500">
                           {d.placement} · {d.user?.email || 'Guest'}
                         </p>

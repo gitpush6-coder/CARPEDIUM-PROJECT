@@ -6,6 +6,7 @@ import Coupon from '../models/Coupon.js';
 import Address from '../models/Address.js';
 import Order from '../models/Order.js';
 import { calculateItemPricing, calculateCartTotals } from '../services/pricingService.js';
+import { sendStoreOwnerOrderWhatsApp } from '../services/whatsappNotificationService.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { AppError, assertValidObjectId } from '../utils/apiError.js';
 
@@ -68,6 +69,9 @@ async function buildPricedOrderItems(cartItems, userId) {
     const product = await Product.findOne({ _id: item.product, isActive: true });
     if (!product) {
       throw new AppError('One or more products in your cart are no longer available', 400);
+    }
+    if (!Number.isFinite(Number(product.price)) || Number(product.price) <= 0) {
+      throw new AppError(`Price is unavailable for ${product.name}. Contact the store for a quote.`, 400);
     }
     if (product.inventory < item.quantity) {
       throw new AppError(
@@ -269,10 +273,15 @@ export const createOrder = asyncHandler(async (req, res) => {
   cart.couponCode = null;
   await cart.save();
 
+  let whatsappNotification = null;
+  if (paymentMethod === 'cod') {
+    whatsappNotification = await sendStoreOwnerOrderWhatsApp(order).catch(() => null);
+  }
+
   res.status(201).json({
     success: true,
     message: 'Order created successfully',
-    data: { order },
+    data: { order, whatsappNotification },
   });
 });
 

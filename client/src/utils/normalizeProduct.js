@@ -24,6 +24,11 @@ export function normalizeProduct(raw) {
       ? Math.round(((compareAtPrice - price) / compareAtPrice) * 100)
       : 0;
 
+  const decorationMethods = Array.isArray(raw.decorationMethods)
+    ? raw.decorationMethods
+    : [];
+  const hasDecorationSupport = Boolean(raw.isCustomizable || raw.customizable || decorationMethods.length > 0);
+
   return {
     id: raw._id || raw.id,
     _id: raw._id || raw.id,
@@ -31,6 +36,12 @@ export function normalizeProduct(raw) {
     title: raw.name || raw.title || 'Untitled Product',
     name: raw.name || raw.title || 'Untitled Product',
     SKU: raw.SKU || '',
+    shortDescription: raw.shortDescription || '',
+    greatFor: raw.greatFor || '',
+    decorationMethods,
+    catalogEnabled: Boolean(raw.catalogEnabled),
+    catalogDisplayOrder:
+      typeof raw.catalogDisplayOrder === 'number' ? raw.catalogDisplayOrder : null,
     category: typeof raw.category === 'object' ? raw.category?.name || '' : raw.category || '',
     categoryId: typeof raw.category === 'object' ? raw.category?._id : raw.category,
     collection:
@@ -40,16 +51,20 @@ export function normalizeProduct(raw) {
     price,
     compareAtPrice,
     discountPercent,
-    badge: raw.badge || (discountPercent > 0 ? `${discountPercent}% OFF` : raw.isCustomizable ? 'CUSTOMIZABLE' : ''),
-    customizable: raw.isCustomizable ?? raw.customizable ?? true,
-    isCustomizable: raw.isCustomizable ?? raw.customizable ?? true,
+    badge:
+      raw.badge ||
+      (discountPercent > 0 ? `${discountPercent}% OFF` : hasDecorationSupport ? 'CUSTOMIZABLE' : ''),
+    customizable: hasDecorationSupport,
+    isCustomizable: hasDecorationSupport,
     inventory: typeof raw.inventory === 'number' ? raw.inventory : 0,
-    sizes: Array.isArray(raw.sizes) && raw.sizes.length ? raw.sizes : ['M'],
-    colors: Array.isArray(raw.colors) && raw.colors.length ? raw.colors : ['Jet Black'],
+    sizes: Array.isArray(raw.sizes) ? raw.sizes : [],
+    colors: Array.isArray(raw.colors) ? raw.colors : [],
     printMethods:
       Array.isArray(raw.printMethods) && raw.printMethods.length
         ? raw.printMethods
-        : ['DTF High-Def', 'Screen Transfer', 'Sublimation'],
+        : decorationMethods.length
+          ? decorationMethods
+          : ['DTF High-Def', 'Screen Transfer', 'Sublimation'],
     printPlacements:
       Array.isArray(raw.printPlacements) && raw.printPlacements.length
         ? raw.printPlacements

@@ -36,12 +36,62 @@ const paymentSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['created', 'authorized', 'captured', 'failed', 'refunded'],
+      enum: ['created', 'authorized', 'captured', 'failed', 'refunded', 'voided'],
       default: 'created',
+    },
+    source: {
+      type: String,
+      enum: ['gateway', 'manual'],
+      default: 'gateway',
+    },
+    reconciliationStatus: {
+      type: String,
+      enum: ['unreconciled', 'reconciled', 'disputed'],
+      default: 'unreconciled',
+    },
+    evidenceReference: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    adminNotes: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    refundAmount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    refundId: {
+      type: String,
+      default: null,
+    },
+    refundReason: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    refundedAt: {
+      type: Date,
+      default: null,
     },
     verificationDetails: {
       type: mongoose.Schema.Types.Mixed,
       default: null,
+    },
+    auditLogs: {
+      type: [
+        {
+          action: { type: String, required: true },
+          actorEmail: { type: String, default: 'system' },
+          note: { type: String, default: '' },
+          timestamp: { type: Date, default: Date.now },
+          metadata: { type: mongoose.Schema.Types.Mixed, default: null },
+        },
+      ],
+      default: [],
     },
   },
   { timestamps: true }

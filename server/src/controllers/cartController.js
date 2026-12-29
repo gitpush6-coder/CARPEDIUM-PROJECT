@@ -70,12 +70,16 @@ export const addCartItem = asyncHandler(async (req, res) => {
     throw new AppError('Product not found or unavailable', 404);
   }
 
+  if (!Number.isFinite(Number(product.price)) || Number(product.price) <= 0) {
+    throw new AppError('Product price is unavailable. Contact the store for a quote.', 400);
+  }
+
   if (product.inventory < qty) {
     throw new AppError(`Only ${product.inventory} units available in stock`, 400);
   }
 
-  const chosenSize = size || product.sizes[0] || 'M';
-  const chosenColor = color || product.colors[0] || 'Jet Black';
+  const chosenSize = size || product.sizes[0] || 'N/A';
+  const chosenColor = color || product.colors[0] || 'N/A';
 
   const requestedDesignIds = [...new Set([
     designId,

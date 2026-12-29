@@ -90,7 +90,7 @@ export default function AdminLayout() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="min-h-screen bg-[#F8F9FC] text-[#1F2937]">
       {/* Mobile Sidebar Backdrop */}
       {mobileOpen && (
         <div
@@ -101,7 +101,7 @@ export default function AdminLayout() {
 
       {/* Fixed Dark Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex flex-col border-r border-slate-800 bg-slate-950 text-slate-300 transition-all duration-300 ${
+        className={`fixed inset-y-0 left-0 z-50 flex flex-col border-r border-slate-800 bg-[#080D1B] text-slate-300 transition-all duration-300 ${
           mobileOpen ? 'translate-x-0 w-64' : '-translate-x-full lg:translate-x-0'
         } ${collapsed ? 'lg:w-20' : 'lg:w-64'}`}
       >

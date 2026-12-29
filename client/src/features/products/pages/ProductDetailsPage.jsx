@@ -22,7 +22,11 @@ import { syncAddToCart } from '../../../store/slices/cartSlice.js';
 import { syncToggleWishlist, selectWishlistItems } from '../../../store/slices/wishlistSlice.js';
 import { showToast } from '../../../store/slices/uiSlice.js';
 
-export default function ProductDetailsPage() {
+export default function ProductDetailsPage({
+  detailBasePath = '/product',
+  listingPath = '/shop',
+  listingLabel = 'Shop',
+} = {}) {
   const { slug } = useParams();
   const dispatch = useDispatch();
   const wishlistItems = useSelector(selectWishlistItems);
@@ -33,8 +37,8 @@ export default function ProductDetailsPage() {
   const [error, setError] = useState(null);
   const [selectedImage, setSelectedImage] = useState('');
   const [isZoomed, setIsZoomed] = useState(false);
-  const [selectedSize, setSelectedSize] = useState('M');
-  const [selectedColor, setSelectedColor] = useState('Jet Black');
+  const [selectedSize, setSelectedSize] = useState('');
+  const [selectedColor, setSelectedColor] = useState('');
   const [quantity, setQuantity] = useState(1);
 
   useEffect(() => {
@@ -50,9 +54,9 @@ export default function ProductDetailsPage() {
         const normalized = normalizeProduct(raw);
         setProduct(normalized);
         if (normalized) {
-          const initialColor = normalized.colors[0];
+          const initialColor = normalized.colors[0] || '';
           const initialPreview = resolveColorPreview(normalized, initialColor);
-          setSelectedSize(normalized.sizes[0]);
+          setSelectedSize(normalized.sizes[0] || '');
           setSelectedColor(initialColor);
           setSelectedImage(initialPreview.resolvedImage || normalized.image);
           setQuantity(1);
@@ -102,10 +106,10 @@ export default function ProductDetailsPage() {
           The requested item could not be found in MongoDB.
         </p>
         <Link
-          to="/shop"
+          to={listingPath}
           className="mt-6 inline-block bg-black px-6 py-3 text-xs font-medium uppercase tracking-[0.14em] text-white"
         >
-          Back to Shop
+          Back to {listingLabel}
         </Link>
       </div>
     );
@@ -116,6 +120,8 @@ export default function ProductDetailsPage() {
   const colorPreview = resolveColorPreview(product, selectedColor);
   const displayImage = selectedImage || colorPreview.resolvedImage || product.image;
   const inStock = product.inventory > 0;
+  const priceReady = Number.isFinite(Number(product.price)) && Number(product.price) > 0;
+  const detailUrl = `${detailBasePath}/${product.slug}`;
 
   const handleSelectColor = (color) => {
     setSelectedColor(color);
@@ -127,7 +133,7 @@ export default function ProductDetailsPage() {
   };
 
   const handleAddToCart = async () => {
-    if (!inStock) return;
+    if (!inStock || !priceReady) return;
     const res = await dispatch(
       syncAddToCart({
         productId: product.id,
@@ -135,8 +141,8 @@ export default function ProductDetailsPage() {
         title: product.title,
         price: product.price,
         image: displayImage,
-        size: selectedSize,
-        color: selectedColor,
+        size: selectedSize || 'N/A',
+        color: selectedColor || 'N/A',
         quantity,
       })
     );
@@ -152,7 +158,7 @@ export default function ProductDetailsPage() {
       <nav className="mb-6 text-xs uppercase tracking-[0.12em] text-neutral-500">
         <Link to="/" className="hover:text-black">Home</Link>
         <span className="mx-2">/</span>
-        <Link to="/shop" className="hover:text-black">Shop</Link>
+        <Link to={listingPath} className="hover:text-black">{listingLabel}</Link>
         <span className="mx-2">/</span>
         <span className="text-black">{product.title}</span>
       </nav>
@@ -215,7 +221,7 @@ export default function ProductDetailsPage() {
             </h1>
             <div className="mt-3 flex items-baseline gap-3">
               <p className="text-xl font-semibold text-black">
-                {formatCurrency(product.price)}
+                {priceReady ? formatCurrency(product.price) : 'Price unavailable'}
               </p>
               {product.compareAtPrice && product.compareAtPrice > product.price && (
                 <p className="text-sm text-neutral-400 line-through">
@@ -231,9 +237,14 @@ export default function ProductDetailsPage() {
             <p className="font-medium uppercase tracking-[0.12em] text-neutral-800">
               SKU: {product.SKU || 'N/A'} · Print Spec: {product.printSpecs}
             </p>
-            <p className="text-neutral-600">
-              Availability:{' '}
-              {inStock ? `${product.inventory} units in stock` : 'Currently out of stock'}
+            <p className="flex flex-wrap items-center gap-2 text-neutral-600">
+              <span>Availability:</span>
+              <Badge variant={inStock ? 'default' : 'outline'}>
+                {inStock ? 'IN STOCK' : 'OUT OF STOCK'}
+              </Badge>
+              <span>
+                {inStock ? `(${product.inventory} units in stock)` : '(0 units available)'}
+              </span>
             </p>
             {product.customizable && (
               <p className="text-neutral-600">
@@ -244,10 +255,10 @@ export default function ProductDetailsPage() {
 
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-black">
-              Size: {selectedSize}
+              Size: {product.sizes.length ? selectedSize : 'Not applicable'}
             </p>
             <div className="mt-2.5 flex flex-wrap gap-2">
-              {product.sizes.map((size) => (
+              {product.sizes.length ? product.sizes.map((size) => (
                 <button
                   key={size}
                   type="button"
@@ -260,16 +271,16 @@ export default function ProductDetailsPage() {
                 >
                   {size}
                 </button>
-              ))}
+              )) : <span className="text-xs text-neutral-500">No size options for this product.</span>}
             </div>
           </div>
 
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-black">
-              Color: {selectedColor}
+              Color: {product.colors.length ? selectedColor : 'Not applicable'}
             </p>
             <div className="mt-2.5 flex flex-wrap gap-2">
-              {product.colors.map((color) => {
+              {product.colors.length ? product.colors.map((color) => {
                 const colorMeta = getColorMeta(color);
                 const isSelected = selectedColor === color;
                 return (
@@ -293,7 +304,7 @@ export default function ProductDetailsPage() {
                     {color}
                   </button>
                 );
-              })}
+              }) : <span className="text-xs text-neutral-500">No color options for this product.</span>}
             </div>
           </div>
 
@@ -325,8 +336,8 @@ export default function ProductDetailsPage() {
           </div>
 
           <div className="flex flex-col gap-3 pt-2 sm:flex-row">
-            <Button size="lg" className="flex-1" disabled={!inStock} onClick={handleAddToCart}>
-              {inStock ? 'Add to Shopping Bag' : 'Out of Stock'}
+            <Button size="lg" className="flex-1" disabled={!inStock || !priceReady} onClick={handleAddToCart}>
+              {!priceReady ? 'Price Unavailable' : inStock ? 'Add to Shopping Bag' : 'Out of Stock'}
             </Button>
             <Button
               size="lg"
@@ -339,13 +350,30 @@ export default function ProductDetailsPage() {
           </div>
 
           {product.customizable && (
-            <Link
-              to={`/customize?product=${encodeURIComponent(product.slug)}&color=${encodeURIComponent(selectedColor)}`}
-              className="flex items-center justify-center gap-2 border border-black bg-neutral-50 px-5 py-3 text-xs font-medium uppercase tracking-[0.14em] text-black transition-colors hover:bg-neutral-100"
-            >
-              <Upload className="h-4 w-4" />
-              <span>Customize This Product (PDF / Logo / Text)</span>
-            </Link>
+            <div className="space-y-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {[
+                  { type: 'image', label: 'Upload Image' },
+                  { type: 'pdf', label: 'Upload PDF' },
+                ].map((upload) => (
+                  <Link
+                    key={upload.type}
+                    to={`/customize?product=${encodeURIComponent(product.slug)}&size=${encodeURIComponent(selectedSize)}&color=${encodeURIComponent(selectedColor)}&fileType=${upload.type}&returnTo=${encodeURIComponent(detailUrl)}`}
+                    className="flex items-center justify-center gap-2 border border-neutral-300 bg-white px-4 py-3 text-xs font-medium uppercase tracking-[0.14em] text-black transition-colors hover:border-black hover:bg-neutral-50"
+                  >
+                    <Upload className="h-4 w-4" />
+                    <span>{upload.label}</span>
+                  </Link>
+                ))}
+              </div>
+              <Link
+                to={`/customize?product=${encodeURIComponent(product.slug)}&size=${encodeURIComponent(selectedSize)}&color=${encodeURIComponent(selectedColor)}&returnTo=${encodeURIComponent(detailUrl)}`}
+                className="flex items-center justify-center gap-2 border border-black bg-neutral-50 px-5 py-3 text-xs font-medium uppercase tracking-[0.14em] text-black transition-colors hover:bg-neutral-100"
+              >
+                <Upload className="h-4 w-4" />
+                <span>Customize This Product (PDF / Logo / Text)</span>
+              </Link>
+            </div>
           )}
 
           <div className="grid grid-cols-1 gap-3 border-t border-neutral-200 pt-4 text-xs text-neutral-600 sm:grid-cols-2">
@@ -367,9 +395,9 @@ export default function ProductDetailsPage() {
             eyebrow="CONTINUE EXPLORING"
             title="Related Studio Pieces"
             actionLabel="View All"
-            actionTo="/shop"
+            actionTo={listingPath}
           />
-          <ProductGrid products={relatedProducts} />
+          <ProductGrid products={relatedProducts} productPath={detailBasePath} />
         </section>
       )}
     </div>

@@ -7,14 +7,20 @@ import Button from '../../../components/ui/Button.jsx';
 import ProductFilters from '../components/ProductFilters.jsx';
 import ProductSort from '../components/ProductSort.jsx';
 import ProductGrid from '../components/ProductGrid.jsx';
-import { catalogService } from '../../../services/catalogService.js';
+import { catalogService, isHiddenCustomerCategory } from '../../../services/catalogService.js';
 import { normalizeProduct } from '../../../utils/normalizeProduct.js';
 import { parseApiError } from '../../../utils/apiError.js';
 
-export default function ShopPage() {
+export default function ShopPage({
+  productPath = '/product',
+  pageTitle = 'Shop Studio Blanks',
+  eyebrow = 'PRINT-READY APPAREL & ACCESSORIES',
+  defaultSort = 'featured',
+} = {}) {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialQuery = searchParams.get('q') || '';
-  const initialCategory = searchParams.get('category') || 'All';
+  const rawInitialCategory = searchParams.get('category') || 'All';
+  const initialCategory = isHiddenCustomerCategory(rawInitialCategory) ? 'All' : rawInitialCategory;
   const initialCollection = searchParams.get('collection') || '';
 
   const [searchQuery, setSearchQuery] = useState(initialQuery);
@@ -25,7 +31,7 @@ export default function ShopPage() {
   const [availability, setAvailability] = useState('all');
   const [inStockOnly, setInStockOnly] = useState(false);
   const [maxPrice, setMaxPrice] = useState(10000);
-  const [sortBy, setSortBy] = useState('featured');
+  const [sortBy, setSortBy] = useState(defaultSort);
   const [page, setPage] = useState(1);
 
   const [categories, setCategories] = useState([]);
@@ -36,7 +42,8 @@ export default function ShopPage() {
 
   useEffect(() => {
     setSearchQuery(searchParams.get('q') || '');
-    setSelectedCategory(searchParams.get('category') || 'All');
+    const nextCategory = searchParams.get('category') || 'All';
+    setSelectedCategory(isHiddenCustomerCategory(nextCategory) ? 'All' : nextCategory);
     setSelectedCollection(searchParams.get('collection') || '');
     setPage(1);
   }, [searchParams]);
@@ -101,7 +108,7 @@ export default function ShopPage() {
     setAvailability('all');
     setInStockOnly(false);
     setMaxPrice(10000);
-    setSortBy('featured');
+    setSortBy(defaultSort);
     setPage(1);
     setSearchParams({});
   };
@@ -119,11 +126,11 @@ export default function ShopPage() {
     <div className="mx-auto max-w-[1440px] px-4 py-10 sm:px-6 lg:px-10">
       <div className="border-b border-neutral-200 pb-6">
         <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-neutral-500">
-          PRINT-READY APPAREL &amp; ACCESSORIES
+          {eyebrow}
         </p>
         <div className="mt-2 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <h1 className="text-2xl font-semibold tracking-tight text-black sm:text-3xl">
-            Shop Studio Blanks
+            {pageTitle}
           </h1>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <SearchBar
@@ -215,6 +222,7 @@ export default function ShopPage() {
           <ProductGrid
             products={products}
             isLoading={isLoading}
+            productPath={productPath}
             emptyMessage="No products found in MongoDB matching your filters. Add products from /admin."
           />
 

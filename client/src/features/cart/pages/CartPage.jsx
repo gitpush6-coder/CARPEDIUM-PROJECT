@@ -45,11 +45,15 @@ export default function CartPage() {
         <EmptyState
           icon={ShoppingBag}
           title="Your Shopping Bag is Empty"
-          description="Explore our heavyweight blanks or upload your own PDF design in the customization studio."
-          actionLabel="Shop Products"
-          actionTo="/shop"
-          secondaryLabel="Customize Design"
-          secondaryTo="/customize"
+          description={
+            isAuthenticated
+              ? 'Explore our heavyweight blanks or upload your own PDF design in the customization studio.'
+              : 'Sign in to load your saved shopping bag, or explore our heavyweight blanks and customization studio.'
+          }
+          actionLabel={isAuthenticated ? 'Shop Products' : 'Sign In to View Saved Bag'}
+          actionTo={isAuthenticated ? '/shop' : '/login?redirect=/cart'}
+          secondaryLabel={isAuthenticated ? 'Customize Design' : 'Shop Products'}
+          secondaryTo={isAuthenticated ? '/customize' : '/shop'}
         />
         <div className="mt-4 flex justify-center">
           <Link
@@ -149,7 +153,7 @@ export default function CartPage() {
             >
               <div className="flex items-center gap-4">
                 <Link
-                  to={`/product/${item.slug}`}
+                  to={`${item.slug?.startsWith('catalog-') ? '/catalog' : '/product'}/${item.slug}`}
                   className="h-24 w-20 shrink-0 overflow-hidden border border-neutral-200 bg-neutral-100"
                 >
                   <CustomizedProductPreview
@@ -167,13 +171,13 @@ export default function CartPage() {
                 </Link>
                 <div>
                   <Link
-                    to={`/product/${item.slug}`}
+                    to={`${item.slug?.startsWith('catalog-') ? '/catalog' : '/product'}/${item.slug}`}
                     className="text-sm font-semibold text-black hover:underline"
                   >
                     {item.title}
                   </Link>
                   <p className="mt-1 text-xs text-neutral-600">
-                    Size: {item.size} · Color: {item.color}
+                    Size: {item.size === 'N/A' ? 'Not applicable' : item.size} · Color: {item.color === 'N/A' ? 'Not applicable' : item.color}
                   </p>
                   {item.customization && (
                     <div className="mt-1 space-y-0.5 text-xs">
@@ -193,7 +197,7 @@ export default function CartPage() {
                         </p>
                       )}
                       <Link
-                        to={`/customize?product=${encodeURIComponent(item.slug)}`}
+                        to={`/customize?product=${encodeURIComponent(item.slug)}&size=${encodeURIComponent(item.size || '')}&color=${encodeURIComponent(item.color || '')}&returnTo=${encodeURIComponent(`${item.slug?.startsWith('catalog-') ? '/catalog' : '/product'}/${item.slug}`)}`}
                         className="inline-block text-[11px] text-neutral-600 underline underline-offset-2 hover:text-black"
                       >
                         Edit Customization

@@ -12,6 +12,7 @@ import { logoutUser } from '../../store/slices/authSlice.js';
 const NAV_LINKS = [
   { label: 'Home', to: '/' },
   { label: 'Shop', to: '/shop' },
+  { label: 'Catalog', to: '/catalog' },
   { label: 'Collections', to: '/collections' },
   { label: 'Customize', to: '/customize' },
   { label: 'Contact', to: '/contact' },
@@ -51,7 +52,7 @@ export default function Navbar() {
           <Logo />
         </div>
 
-        <nav aria-label="Main navigation" className="hidden items-center gap-8 lg:flex">
+        <nav aria-label="Main navigation" className="hidden items-center gap-6 lg:flex xl:gap-8">
           {NAV_LINKS.map((link) => (
             <NavLink
               key={link.to}

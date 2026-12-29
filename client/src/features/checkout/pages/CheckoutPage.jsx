@@ -1,11 +1,12 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, MapPin, ShieldCheck, Trash2, Smartphone, CreditCard } from 'lucide-react';
+import { CheckCircle2, MapPin, ShieldCheck, Trash2, Smartphone, CreditCard, MessageCircle } from 'lucide-react';
 import Button from '../../../components/ui/Button.jsx';
 import Input from '../../../components/ui/Input.jsx';
 import RazorpayPaymentModal from '../components/RazorpayPaymentModal.jsx';
 import CustomizedProductPreview from '../../customization/components/CustomizedProductPreview.jsx';
+import { buildWhatsAppOrderUrl } from '../utils/whatsappOrderLink.js';
 import {
   selectCartItems,
   selectCartSubtotal,
@@ -58,6 +59,8 @@ export default function CheckoutPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [confirmedOrder, setConfirmedOrder] = useState(null);
+  const [whatsappNotice, setWhatsappNotice] = useState(null);
+  const [whatsappOrderUrl, setWhatsappOrderUrl] = useState('');
 
   const syncCartWithServer = useCallback(async () => {
     const serverCartRes = await apiClient.get('/cart');
@@ -195,7 +198,25 @@ export default function CheckoutPage() {
     setShowPaymentModal(true);
   };
 
+  const getSelectedShippingAddress = () => {
+    if (!showNewAddress && selectedAddressId) {
+      return addresses.find((a) => a._id === selectedAddressId) || form;
+    }
+    return form;
+  };
+
+  const openWhatsAppTab = (preOpenedWindow, waUrl) => {
+    if (!waUrl) return;
+    if (preOpenedWindow && !preOpenedWindow.closed) {
+      preOpenedWindow.opener = null;
+      preOpenedWindow.location.href = waUrl;
+      return;
+    }
+    window.open(waUrl, '_blank', 'noopener,noreferrer');
+  };
+
   const handlePlaceOrder = async (chosenMethod = paymentMethod) => {
+    if (submitting) return;
     setError('');
     if (!validateAddressSelection()) return;
 
@@ -205,10 +226,14 @@ export default function CheckoutPage() {
       return;
     }
 
+    // Open synchronously inside the click gesture so browsers allow redirecting to wa.me once the order saves.
+    const waPopup = chosenMethod !== 'razorpay' ? window.open('', '_blank') : null;
+
     setSubmitting(true);
     try {
       const serverItems = await syncCartWithServer();
       if (!serverItems || serverItems.length === 0) {
+        if (waPopup && !waPopup.closed) waPopup.close();
         setError('Your shopping bag is empty in MongoDB. Please add a product before placing an order.');
         setSubmitting(false);
         return;
@@ -266,9 +291,19 @@ export default function CheckoutPage() {
               });
               const verifiedOrder = verifyRes.data?.data?.order;
               if (verifiedOrder?._id) {
+                const waUrl = buildWhatsAppOrderUrl({
+                  order: verifiedOrder,
+                  address: getSelectedShippingAddress(),
+                  items: serverItems,
+                  total,
+                  user,
+                });
+                setWhatsappOrderUrl(waUrl);
                 setConfirmedOrder(verifiedOrder);
+                setWhatsappNotice(verifyRes.data?.data?.whatsappNotification || null);
                 dispatch(clearCart());
                 setShowPaymentModal(false);
+                openWhatsAppTab(null, waUrl);
               }
             } catch (verifyErr) {
               setError(verifyErr?.response?.data?.message || 'Payment verification failed');
@@ -288,10 +323,21 @@ export default function CheckoutPage() {
         return;
       }
 
+      const waUrl = buildWhatsAppOrderUrl({
+        order: createdOrder,
+        address: getSelectedShippingAddress(),
+        items: serverItems,
+        total,
+        user,
+      });
+      setWhatsappOrderUrl(waUrl);
       setShowPaymentModal(false);
       setConfirmedOrder(createdOrder);
+      setWhatsappNotice(orderRes.data?.data?.whatsappNotification || null);
       dispatch(clearCart());
+      openWhatsAppTab(waPopup, waUrl);
     } catch (err) {
+      if (waPopup && !waPopup.closed) waPopup.close();
       setError(err?.response?.data?.message || err?.message || 'Unable to place order');
     } finally {
       if (chosenMethod !== 'razorpay') {
@@ -318,6 +364,11 @@ export default function CheckoutPage() {
         <p className="mt-1 text-xs text-neutral-500">
           MongoDB Order ID: <code className="font-mono text-black">{confirmedOrder._id}</code>
         </p>
+        {whatsappNotice?.sent && (
+          <p className="mt-2 text-xs font-medium text-emerald-700">
+            Store owner notified on WhatsApp ({whatsappNotice.recipient}).
+          </p>
+        )}
         <p className="mt-2 text-sm text-neutral-600">
           Total: <strong className="text-black">{formatCurrency(confirmedOrder.total)}</strong> · Status:{' '}
           <span className="uppercase">{confirmedOrder.orderStatus}</span> · Payment:{' '}
@@ -326,6 +377,17 @@ export default function CheckoutPage() {
           </span>
         </p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
+          {whatsappOrderUrl && (
+            <a
+              href={whatsappOrderUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 bg-[#16A34A] px-6 py-3 text-xs font-medium uppercase tracking-[0.14em] text-white transition-colors hover:bg-[#15803D]"
+            >
+              <MessageCircle className="h-4 w-4" />
+              <span>Send Order on WhatsApp</span>
+            </a>
+          )}
           <Link
             to="/account"
             className="bg-black px-6 py-3 text-xs font-medium uppercase tracking-[0.14em] text-white"

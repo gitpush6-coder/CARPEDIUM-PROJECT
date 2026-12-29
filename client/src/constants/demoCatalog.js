@@ -7,14 +7,14 @@ export const DEMO_CATEGORIES = [
     name: 'Custom Tees',
     slug: 'custom-tees',
     subtitle: '240 GSM & 280 GSM Combed Cotton',
-    image: '/images/cat-tees.jpg',
+    image: '/images/custom-tee.webp',
   },
   {
     id: 'cat-hoodies',
     name: 'Hoodies & Sweats',
     slug: 'hoodies-sweats',
     subtitle: 'Heavyweight Fleece & French Terry',
-    image: '/images/cat-hoodies.jpg',
+    image: '/images/category-hoodies-sweats.webp',
   },
   {
     id: 'cat-accessories',
@@ -39,7 +39,8 @@ export const DEMO_COLLECTIONS = [
     slug: 'studio-basics',
     description: 'Clean architectural silhouettes engineered for crisp DTF and screen printing.',
     itemCount: 4,
-    image: '/images/product-tee-black.jpg',
+    image: '/images/studio-basics-poster.svg',
+    video: '/videos/studio-basics.mp4',
   },
   {
     id: 'col-streetwear',
@@ -47,7 +48,8 @@ export const DEMO_COLLECTIONS = [
     slug: 'streetwear-drop',
     description: 'Boxy, drop-shoulder cuts with heavyweight drape and minimal branding.',
     itemCount: 3,
-    image: '/images/product-hoodie-bone.jpg',
+    image: '/images/streetwear-drop-poster.svg',
+    video: '/videos/streetwear-drop.mp4',
   },
   {
     id: 'col-events',
@@ -55,7 +57,8 @@ export const DEMO_COLLECTIONS = [
     slug: 'teams-events',
     description: 'Print-ready blanks for studios, creators, launches, and corporate merch.',
     itemCount: 3,
-    image: '/images/product-tote-natural.jpg',
+    image: '/images/teams-events-poster.svg',
+    video: '/videos/teams-events.mp4',
   },
 ];
 

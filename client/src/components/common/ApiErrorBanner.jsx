@@ -1,4 +1,5 @@
 import { AlertTriangle, RefreshCw } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import Button from '../ui/Button.jsx';
 
 export default function ApiErrorBanner({ error, onRetry }) {
@@ -18,14 +19,29 @@ export default function ApiErrorBanner({ error, onRetry }) {
               If MONGODB_URI is already configured in server/.env, verify your current IP address is whitelisted in MongoDB Atlas Network Access.
             </p>
           )}
+          {error.kind === 'unauthorized' && (
+            <p className="mt-0.5 text-xs text-red-700">
+              Please sign in to access your saved cart, orders, and checkout.
+            </p>
+          )}
         </div>
       </div>
-      {onRetry && (
-        <Button variant="secondary" size="sm" onClick={onRetry} className="shrink-0">
-          <RefreshCw className="h-3.5 w-3.5" />
-          <span>Retry</span>
-        </Button>
-      )}
+      <div className="flex shrink-0 items-center gap-2">
+        {error.kind === 'unauthorized' && (
+          <Link
+            to="/login"
+            className="bg-black px-3.5 py-2 text-xs font-medium uppercase tracking-[0.12em] text-white hover:bg-neutral-800"
+          >
+            Sign In
+          </Link>
+        )}
+        {onRetry && (
+          <Button variant="secondary" size="sm" onClick={onRetry} className="shrink-0">
+            <RefreshCw className="h-3.5 w-3.5" />
+            <span>Retry</span>
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

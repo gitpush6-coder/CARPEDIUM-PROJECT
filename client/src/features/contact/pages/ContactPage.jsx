@@ -1,15 +1,28 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Mail, MapPin, Clock } from 'lucide-react';
 import Input from '../../../components/ui/Input.jsx';
 import Button from '../../../components/ui/Button.jsx';
 import apiClient from '../../../services/apiClient.js';
 
 export default function ContactPage() {
+  const [searchParams] = useSearchParams();
+  const initialSubject = searchParams.get('subject') || '';
+  const productParam = searchParams.get('product') || '';
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
-  const [subject, setSubject] = useState('');
-  const [message, setMessage] = useState('');
+  const [subject, setSubject] = useState(initialSubject);
+  const [message, setMessage] = useState(
+    productParam ? `Requesting studio quote / details for: ${productParam}` : ''
+  );
+
+  useEffect(() => {
+    if (initialSubject) setSubject(initialSubject);
+    if (productParam) {
+      setMessage(`Requesting studio quote / details for: ${productParam}`);
+    }
+  }, [initialSubject, productParam]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [submitted, setSubmitted] = useState(false);

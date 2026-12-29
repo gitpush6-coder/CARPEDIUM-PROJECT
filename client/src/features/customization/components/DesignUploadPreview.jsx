@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import {
   FileText,
   ZoomIn,
@@ -8,6 +8,7 @@ import {
   AlignCenterHorizontal,
   AlignCenterVertical,
 } from 'lucide-react';
+import apiClient from '../../../services/apiClient.js';
 import ImageWithFallback from '../../../components/ui/ImageWithFallback.jsx';
 import { DEFAULT_PRINTABLE_AREAS } from '../../../utils/normalizeProduct.js';
 import { resolveColorPreview } from '../utils/garmentColors.js';
@@ -25,8 +26,38 @@ export default function DesignUploadPreview({
 }) {
   const [zoom, setZoom] = useState(1);
   const [isDragging, setIsDragging] = useState(false);
+  const [fetchedUrls, setFetchedUrls] = useState({});
   const areaRef = useRef(null);
   const dragRef = useRef(null);
+
+  const missingPreviewIds = elements
+    .filter((el) => el.type === 'image' && !el.previewUrl && el.designId)
+    .map((el) => String(el.designId));
+  const missingKey = [...new Set(missingPreviewIds)].join('|');
+
+  useEffect(() => {
+    if (!missingKey) return undefined;
+    let cancelled = false;
+    const createdUrls = [];
+    for (const id of missingKey.split('|')) {
+      apiClient
+        .get(`/designs/${id}/file`, { responseType: 'blob' })
+        .then((res) => {
+          const url = URL.createObjectURL(res.data);
+          if (cancelled) {
+            URL.revokeObjectURL(url);
+            return;
+          }
+          createdUrls.push(url);
+          setFetchedUrls((prev) => ({ ...prev, [id]: url }));
+        })
+        .catch(() => {});
+    }
+    return () => {
+      cancelled = true;
+      createdUrls.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, [missingKey]);
 
   const activeColorLabel = selectedColor || product?.colors?.[0] || '';
   const colorPreview = resolveColorPreview(product, activeColorLabel);
@@ -207,12 +238,14 @@ export default function DesignUploadPreview({
                       <span className="text-[8px] uppercase text-neutral-500">Original PDF</span>
                     </div>
                   ) : (
-                    <img
-                      src={el.previewUrl}
-                      alt={el.name}
-                      draggable={false}
-                      className="max-h-32 max-w-32 object-contain"
-                    />
+                    <div className="flex h-28 w-28 items-center justify-center sm:h-32 sm:w-32">
+                      <img
+                        src={el.previewUrl || fetchedUrls[String(el.designId || '')]}
+                        alt={el.name}
+                        draggable={false}
+                        className="max-h-full max-w-full object-contain"
+                      />
+                    </div>
                   )}
                 </div>
               );

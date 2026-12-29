@@ -35,6 +35,7 @@ export default function ProductCustomizationPanel({
   notes,
   onNotesChange,
   onFileSelect,
+  uploadType = 'any',
   onAddText,
   elements = [],
   activeElementId,
@@ -55,6 +56,18 @@ export default function ProductCustomizationPanel({
 }) {
   const [isDragging, setIsDragging] = useState(false);
   const activeElement = elements.find((el) => el.id === activeElementId) || null;
+  const uploadAccept = uploadType === 'pdf'
+    ? '.pdf,application/pdf'
+    : uploadType === 'image'
+      ? 'image/png,image/jpeg,image/webp,image/svg+xml'
+      : '.pdf,application/pdf,image/png,image/jpeg,image/webp,image/svg+xml';
+  const uploadLabel = uploadType === 'pdf'
+    ? 'Upload PDF'
+    : uploadType === 'image'
+      ? 'Upload Image'
+      : 'Upload Logo / Artwork (PDF, PNG, JPG, WEBP, SVG)';
+  const priceReady = Number.isFinite(Number(selectedProduct.price)) && Number(selectedProduct.price) > 0;
+  const inStock = selectedProduct.inventory > 0;
 
   const handleFileChange = (e) => {
     const file = e.target.files?.[0];
@@ -97,7 +110,7 @@ export default function ProductCustomizationPanel({
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-black">2. Size</p>
           <div className="mt-2 flex flex-wrap gap-2">
-            {selectedProduct.sizes.map((size) => (
+            {selectedProduct.sizes.length ? selectedProduct.sizes.map((size) => (
               <button
                 key={size}
                 type="button"
@@ -110,7 +123,7 @@ export default function ProductCustomizationPanel({
               >
                 {size}
               </button>
-            ))}
+            )) : <span className="text-xs text-neutral-500">Not applicable</span>}
           </div>
         </div>
 
@@ -128,7 +141,7 @@ export default function ProductCustomizationPanel({
             ) : null}
           </div>
           <div className="mt-2 flex flex-wrap gap-2">
-            {selectedProduct.colors.map((color) => {
+            {selectedProduct.colors.length ? selectedProduct.colors.map((color) => {
               const colorMeta = getColorMeta(color);
               const isSelected = selectedColor === color;
               return (
@@ -152,7 +165,7 @@ export default function ProductCustomizationPanel({
                   {color}
                 </button>
               );
-            })}
+            }) : <span className="text-xs text-neutral-500">Not applicable</span>}
           </div>
         </div>
       </div>
@@ -263,7 +276,7 @@ export default function ProductCustomizationPanel({
         >
           <Upload className="h-5 w-5 text-black" />
           <span className="mt-2 text-xs font-medium uppercase tracking-[0.12em] text-black">
-            Upload Logo / Artwork (PDF, PNG, JPG, WEBP, SVG)
+            {uploadLabel}
           </span>
           <span className="mt-1 flex items-center gap-3 text-[11px] text-neutral-500">
             <span className="inline-flex items-center gap-1">
@@ -275,7 +288,7 @@ export default function ProductCustomizationPanel({
           </span>
           <input
             type="file"
-            accept=".pdf,application/pdf,image/png,image/jpeg,image/webp,image/svg+xml"
+            accept={uploadAccept}
             onChange={handleFileChange}
             className="sr-only"
           />
@@ -507,11 +520,11 @@ export default function ProductCustomizationPanel({
               Estimated Unit Price
             </p>
             <p className="text-lg font-semibold text-black">
-              {formatCurrency(pricingBreakdown?.unitPrice ?? selectedProduct.price)}
+              {priceReady ? formatCurrency(pricingBreakdown?.unitPrice ?? selectedProduct.price) : 'Price unavailable'}
             </p>
           </div>
-          <Button size="lg" onClick={onAddToCart}>
-            {elements.length > 0 ? 'Add Custom Item to Bag' : 'Add Blank to Bag'}
+          <Button size="lg" disabled={!inStock || !priceReady} onClick={onAddToCart}>
+            {!priceReady ? 'Price Unavailable' : !inStock ? 'Out of Stock' : elements.length > 0 ? 'Add Custom Item to Bag' : 'Add Blank to Bag'}
           </Button>
         </div>
       </div>
